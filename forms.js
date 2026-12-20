@@ -1,0 +1,237 @@
+import { db, types, keys, day, today, stages, kinds, cats, save, fmt, paid } from './model.js';
+import { $, btn, e, icon, modal, notify } from './ui.js';
+import { account, linked } from './views.js';
+const blank = {
+  accts: { stage: 'eval', size: '50K', dd: 2000, target: 3000, history: [] },
+  debts: { base: 0, log: [] },
+  optx: { broker: 'Robinhood', sym: 'SPY' },
+  payouts: { status: 'received' },
+  pnl: { phase: 'eval' },
+};
+export function picker() {
+  modal(
+    'Add entry',
+    `<div class="choices">${Object.entries(types)
+      .map(([k, [n, i]]) => btn('new:' + k, n, i))
+      .join('')}</div>`,
+  );
+}
+export function editor(k, index, link, done) {
+  const old = db[k]?.[index],
+    r = old || { date: today, ...blank[k] };
+  const a = link != null ? db.accts[link] : account(r);
+  const inputs = new Set();
+  function field(key, name, type = 'text', v = r[key] ?? '', req = false, extra = '') {
+    inputs.add(key);
+    let options = typeof type === 'object' ? { ...type } : null;
+    if (options && v !== '' && !Object.hasOwn(options, v)) options[v] = v;
+    const attr = `name="${key}" ${req ? 'required' : ''} ${extra}`;
+    return `<label>${e(name)}${
+      options
+        ? `<select ${attr}>${Object.entries(options)
+            .map(
+              ([id, label]) =>
+                `<option value="${e(id)}" ${String(v) === id ? 'selected' : ''}>${e(label)}</option>`,
+            )
+            .join('')}</select>`
+        : type === 'textarea'
+          ? `<textarea rows="3" ${attr}>${e(v)}</textarea>`
+          : `<input type="${type}" ${attr} value="${e(v)}" ${type === 'number' ? 'step="0.01"' : ''}>`
+    }</label>`;
+  }
+  const num = (key, n, v = r[key], min = 0) => field(key, n, 'number', v, false, 'min="' + min + '"');
+  const choices = {
+    '': k === 'pnl' ? 'Select account' : 'Unlinked',
+    ...Object.fromEntries(db.accts.map((x) => [x.id, x.name + ' · ' + x.firm])),
+  };
+  if (r.acct && !a) choices[r.acct] = 'Keep missing link';
+  let fields = '';
+  if (k === 'accts') {
+    const stage = r.stage === 'failed' && r.passed ? 'lost' : r.stage;
+    fields =
+      field('name', 'Account name', 'text', r.name, true) +
+      field('firm', 'Firm', 'text', r.firm, true, 'list="firms"') +
+      field('type', 'Program') +
+      field('size', 'Account size') +
+      field(
+        'stage',
+        'Status',
+        { ...stages, failed: 'Closed in evaluation', lost: 'Closed after passing' },
+        stage,
+      ) +
+      num('dd', 'Drawdown ($)') +
+      num('target', 'Profit target ($)') +
+      num('cons', 'Consistency (%)') +
+      field('ddRule', 'Drawdown rule', {
+        '': 'Automatic',
+        static: 'Fixed',
+        eod0: 'Trailing · locks at zero',
+        eod100: 'Trailing · locks at $100',
+        eodfree: 'Trailing · uncapped',
+      }) +
+      field('passedDate', 'Passed', 'date') +
+      field('blownDate', 'Closed', 'date') +
+      field('s2', 'Step two start', 'date') +
+      field('reason', 'Closure reason');
+  } else if (k === 'debts') {
+    fields =
+      field('name', 'Balance name', 'text', r.name, true) +
+      field('total', 'Original amount ($)', 'number', r.total, true, 'min="0"') +
+      num('base', 'Paid before tracking ($)') +
+      num('rate', 'APR (%)') +
+      num('minPay', 'Monthly minimum ($)');
+  } else {
+    if (['money', 'payouts', 'pnl', 'journal'].includes(k))
+      fields += field('acct', 'Account', choices, a?.id ?? r.acct ?? '', k === 'pnl');
+    if (k === 'pnl')
+      fields += field(
+        'phase',
+        'Trading phase',
+        { eval: 'Evaluation', funded: 'Funded', live: 'Live' },
+        r.phase && old ? r.phase : a && a.stage !== 'failed' ? a.stage : 'eval',
+      );
+    if (k === 'money') fields += field('kind', 'Cost type', kinds);
+    if (k === 'payouts')
+      fields += field('status', 'Status', {
+        received: 'Received',
+        requested: 'Requested',
+        pending: 'Pending',
+      });
+    if (['money', 'payouts', 'journal'].includes(k)) {
+      fields += field('firm', 'Firm', 'text', r.firm ?? a?.firm, false, 'list="firms"');
+      if (k !== 'journal')
+        fields +=
+          field('type', 'Program', 'text', r.type ?? a?.type) +
+          field('size', 'Size', 'text', r.size ?? a?.size);
+    }
+    if (k === 'personal') fields += field('cat', 'Category', cats);
+    if (k === 'optx')
+      fields +=
+        field('broker', 'Broker', 'text', r.broker, true) + field('sym', 'Ticker', 'text', r.sym, true);
+    fields += field(
+      k === 'journal' ? 'pnl' : 'amt',
+      ['optx', 'journal', 'pnl'].includes(k) ? 'Signed P&L ($)' : 'Amount ($)',
+      'number',
+      r.amt ?? r.pnl ?? (k === 'journal' ? 0 : ''),
+      true,
+      ['optx', 'journal', 'pnl'].includes(k) ? '' : 'min="0"',
+    );
+  }
+  fields += field('date', k === 'accts' ? 'Opened' : 'Date', 'date', r.date, true);
+  if (k !== 'accts') fields += field('note', 'Notes', 'textarea');
+  const firms = [
+    ...new Set([
+      ...db.accts.map((x) => x.firm),
+      'Topstep',
+      'Lucid Trading',
+      'Tradeify',
+      'Apex Trader Funding',
+      'Alpha Futures',
+      'MyFundedFutures',
+      'FTMO Futures',
+    ]),
+  ];
+  modal(
+    (old ? 'Edit · ' : 'New · ') + types[k][0],
+    `<form id="entry"><datalist id="firms">${firms.map((f) => `<option value="${e(f)}"></option>`).join('')}</datalist><div class="fields">${fields}</div>${k === 'pnl' && !db.accts.length ? '<p>Create an account before logging P&L.</p>' : ''}<div class="inline"><button class="gold" type="submit">Save entry</button>${old ? '<button type="button" class="danger" id="remove">Delete entry</button>' : ''}</div></form>`,
+  );
+  const f = $('#entry'),
+    controls = f.elements;
+  if (controls.acct)
+    controls.acct.onchange = () => {
+      const row = account({ acct: controls.acct.value });
+      if (!row) return;
+      for (let name of ['firm', 'type', 'size']) if (controls[name]) controls[name].value = row[name] || '';
+      if (controls.phase)
+        controls.phase.value = row.stage === 'failed' ? (row.passed ? 'funded' : 'eval') : row.stage;
+    };
+  if (old)
+    $('#remove').onclick = () => {
+      const linkedCount =
+        k === 'accts'
+          ? [...db.money, ...db.payouts, ...db.pnl, ...db.journal].filter((x) => linked(x, old)).length
+          : 0;
+      if (
+        !confirm(
+          linkedCount
+            ? 'Delete account? ' + linkedCount + ' related entries will remain unlinked.'
+            : 'Delete this entry?',
+        )
+      )
+        return;
+      const next = structuredClone(db);
+      next[k].splice(index, 1);
+      done(next);
+    };
+  f.onsubmit = (ev) => {
+    ev.preventDefault();
+    const next = structuredClone(db);
+    const row = { ...r, id: old?.id ?? Date.now() };
+    for (let key of inputs) {
+      const field = controls[key],
+        v = field.value.trim();
+      if (field.required && !v) {
+        $('#problem').textContent = 'Complete the required fields.';
+        return;
+      }
+      if (key === 'acct' && v === String(r.acct ?? '')) continue;
+      if (old && v === (r[key] ?? '').toString() && key !== 'stage') continue;
+      row[key] = field.type === 'number' ? Number(v) : v;
+    }
+    if (k === 'accts') {
+      if (row.dd !== r.dd) row.limEst = false;
+      row.passed = ['funded', 'live', 'lost'].includes(row.stage);
+      if (row.stage === 'lost') row.stage = 'failed';
+      if (!old || old.stage !== row.stage || old.passed !== row.passed) {
+        if (row.passed && !row.passedDate) row.passedDate = old ? day() : row.date;
+        if (row.stage === 'failed' && !row.blownDate) row.blownDate = old ? day() : row.date;
+        if (row.stage !== 'failed') row.blownDate = '';
+        if (!row.passed) row.passedDate = '';
+      }
+      if (!old || row.name !== old.name || old.stage !== row.stage || old.passed !== row.passed)
+        row.history = [
+          ...(row.history || []),
+          {
+            date: old ? day() : row.date,
+            text: row.name + ' · ' + stages[row.stage] + (row.passed ? ' · passed' : ''),
+          },
+        ];
+    }
+    if (old) next[k][index] = row;
+    else next[k].push(row);
+    done(next);
+  };
+}
+export function special(action, i, j, done) {
+  const next = structuredClone(db),
+    goal = action === 'goal',
+    debt = next.debts[i],
+    existing = debt?.log[j];
+  modal(
+    goal ? 'Monthly payout goal' : 'Log payment',
+    `<form id="special"><label>${goal ? 'Monthly target' : 'Payment'} ($)<input name="amount" type="number" step=".01" min="${existing?.adj ? '-999999999' : '0'}" required value="${e(goal ? db.settings.goal : existing?.amt)}"></label>${goal ? '' : `<label>Date<input required type="date" name="date" value="${e(existing?.date || today)}"></label>`}<div class="inline"><button class="gold">Save</button>${existing ? '<button type="button" id="remove">Delete payment</button>' : ''}</div></form>`,
+  );
+  if (existing)
+    $('#remove').onclick = () => {
+      if (confirm('Delete payment?')) {
+        debt.log.splice(j, 1);
+        done(next);
+      }
+    };
+  $('#special').onsubmit = (ev) => {
+    ev.preventDefault();
+    const f = ev.target,
+      amt = Number(f.amount.value);
+    if (goal) next.settings.goal = amt;
+    else {
+      if (amt > debt.total - paid(debt) + (existing?.amt || 0) + 0.001) {
+        $('#problem').textContent = 'Payment exceeds balance.';
+        return;
+      }
+      const row = { id: Date.now(), ...existing, date: f.date.value, amt };
+      if (existing) debt.log[j] = row;
+      else debt.log.push(row);
+    }
+    done(next);
+  };
+}
