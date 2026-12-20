@@ -1,6 +1,9 @@
-import { db, types, keys, day, today, stages, kinds, cats, save, fmt, paid } from './model.js';
-import { $, btn, e, icon, modal, notify } from './ui.js';
+import { db, types, day, stages, kinds, cats, paid } from './model.js';
+import { $, btn, e, modal, notify } from './ui.js';
 import { account, linked } from './views.js';
+const phaseOf = a => a && ['eval', 'funded', 'live'].includes(a.stage) ? a.stage : a?.passed ? 'funded' : 'eval';
+const newId = rows => { let id = Date.now(); while (rows.some(x => String(x.id) === String(id))) id++; return id; };
+const problem = message => { const el = $('#problem'); if (el) el.textContent = message; };
 const blank = {
   accts: { stage: 'eval', size: '50K', dd: 2000, target: 3000, history: [] },
   debts: { base: 0, log: [] },
@@ -17,8 +20,10 @@ export function picker() {
   );
 }
 export function editor(k, index, link, done) {
+  if (!Object.hasOwn(types, k)) return notify('Unknown entry type.');
+  if (index != null && !db[k]?.[index]) return notify('Entry no longer exists.');
   const old = db[k]?.[index],
-    r = old || { date: today, ...blank[k] };
+    r = old || { date: day(), ...blank[k] };
   const a = link != null ? db.accts[link] : account(r);
   const inputs = new Set();
   function field(key, name, type = 'text', v = r[key] ?? '', req = false, extra = '') {
@@ -61,7 +66,7 @@ export function editor(k, index, link, done) {
       ) +
       num('dd', 'Drawdown ($)') +
       num('target', 'Profit target ($)') +
-      num('cons', 'Consistency (%)') +
+      field('cons', 'Consistency (%)', 'number', r.cons, false, 'min="0" max="100"') +
       field('ddRule', 'Drawdown rule', {
         '': 'Automatic',
         static: 'Fixed',
@@ -72,7 +77,7 @@ export function editor(k, index, link, done) {
       field('passedDate', 'Passed', 'date') +
       field('blownDate', 'Closed', 'date') +
       field('s2', 'Step two start', 'date') +
-      field('reason', 'Closure reason');
+      field('reason', 'Closure reason') + field('note', 'Account notes', 'textarea');
   } else if (k === 'debts') {
     fields =
       field('name', 'Balance name', 'text', r.name, true) +
@@ -88,7 +93,7 @@ export function editor(k, index, link, done) {
         'phase',
         'Trading phase',
         { eval: 'Evaluation', funded: 'Funded', live: 'Live' },
-        r.phase && old ? r.phase : a && a.stage !== 'failed' ? a.stage : 'eval',
+        r.phase && old ? r.phase : phaseOf(a),
       );
     if (k === 'money') fields += field('kind', 'Cost type', kinds);
     if (k === 'payouts')
@@ -112,7 +117,7 @@ export function editor(k, index, link, done) {
       k === 'journal' ? 'pnl' : 'amt',
       ['optx', 'journal', 'pnl'].includes(k) ? 'Signed P&L ($)' : 'Amount ($)',
       'number',
-      r.amt ?? r.pnl ?? (k === 'journal' ? 0 : ''),
+      (k === 'journal' ? r.pnl ?? 0 : r.amt ?? ''),
       true,
       ['optx', 'journal', 'pnl'].includes(k) ? '' : 'min="0"',
     );
@@ -143,7 +148,7 @@ export function editor(k, index, link, done) {
       if (!row) return;
       for (let name of ['firm', 'type', 'size']) if (controls[name]) controls[name].value = row[name] || '';
       if (controls.phase)
-        controls.phase.value = row.stage === 'failed' ? (row.passed ? 'funded' : 'eval') : row.stage;
+        controls.phase.value = phaseOf(row);
     };
   if (old)
     $('#remove').onclick = () => {
@@ -166,7 +171,7 @@ export function editor(k, index, link, done) {
   f.onsubmit = (ev) => {
     ev.preventDefault();
     const next = structuredClone(db);
-    const row = { ...r, id: old?.id ?? Date.now() };
+    const row = { ...r, id: old?.id ?? newId(next[k]) };
     for (let key of inputs) {
       const field = controls[key],
         v = field.value.trim();
@@ -175,9 +180,11 @@ export function editor(k, index, link, done) {
         return;
       }
       if (key === 'acct' && v === String(r.acct ?? '')) continue;
+      if (field.type === 'number' && v !== '' && !Number.isFinite(Number(v))) return problem('Enter a valid number.');
       if (old && v === (r[key] ?? '').toString() && key !== 'stage') continue;
       row[key] = field.type === 'number' ? Number(v) : v;
     }
+    if (k === 'debts' && (row.base || 0) + (row.log || []).reduce((sum, x) => sum + Number(x.amt || 0), 0) > row.total + .001) return problem('Recorded payments exceed the opening balance.');
     if (k === 'accts') {
       if (row.dd !== r.dd) row.limEst = false;
       row.passed = ['funded', 'live', 'lost'].includes(row.stage);
@@ -206,10 +213,11 @@ export function special(action, i, j, done) {
   const next = structuredClone(db),
     goal = action === 'goal',
     debt = next.debts[i],
-    existing = debt?.log[j];
+    existing = debt?.log?.[j];
+  if (!goal && (!debt || (j != null && !existing))) return notify('Payment or balance no longer exists.');
   modal(
     goal ? 'Monthly payout goal' : 'Log payment',
-    `<form id="special"><label>${goal ? 'Monthly target' : 'Payment'} ($)<input name="amount" type="number" step=".01" min="${existing?.adj ? '-999999999' : '0'}" required value="${e(goal ? db.settings.goal : existing?.amt)}"></label>${goal ? '' : `<label>Date<input required type="date" name="date" value="${e(existing?.date || today)}"></label>`}<div class="inline"><button class="gold">Save</button>${existing ? '<button type="button" id="remove">Delete payment</button>' : ''}</div></form>`,
+    `<form id="special"><label>${goal ? 'Monthly target' : 'Payment'} ($)<input name="amount" type="number" step=".01" min="${existing?.adj ? '-999999999' : '0'}" required value="${e(goal ? db.settings.goal : existing?.amt)}"></label>${goal ? '' : `<label>Date<input required type="date" name="date" value="${e(existing?.date || day())}"></label>`}<div class="inline"><button class="gold">Save</button>${existing ? '<button type="button" id="remove">Delete payment</button>' : ''}</div></form>`,
   );
   if (existing)
     $('#remove').onclick = () => {
@@ -222,13 +230,15 @@ export function special(action, i, j, done) {
     ev.preventDefault();
     const f = ev.target,
       amt = Number(f.amount.value);
+    if (!Number.isFinite(amt) || (amt < 0 && !existing?.adj)) return problem('Enter a valid amount.');
     if (goal) next.settings.goal = amt;
     else {
       if (amt > debt.total - paid(debt) + (existing?.amt || 0) + 0.001) {
         $('#problem').textContent = 'Payment exceeds balance.';
         return;
       }
-      const row = { id: Date.now(), ...existing, date: f.date.value, amt };
+      debt.log ||= [];
+      const row = { id: newId(debt.log), ...existing, date: f.date.value, amt };
       if (existing) debt.log[j] = row;
       else debt.log.push(row);
     }
