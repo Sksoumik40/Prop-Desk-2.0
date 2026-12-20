@@ -285,7 +285,7 @@ export function risk(a) {
   const rule = Object.hasOwn(cap, a.ddRule) ? a.ddRule : auto,
     high = Math.max(...series(phase, 0).map((p) => p.value), 0),
     floor = cap[rule] == null ? -dd : Math.min(high - dd, cap[rule]);
-  return { value: total(phase), floor, headroom: total(phase) - floor, rule };
+  return { value: total(phase), floor, headroom: total(phase) - floor + (a.stage === "eval" && Number.isFinite(a.bufferOffset) ? a.bufferOffset : 0), rule };
 }
 
 // Explicit financial measures; options and withdrawals remain separate.

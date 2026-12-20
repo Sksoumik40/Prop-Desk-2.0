@@ -1,5 +1,7 @@
-import { mount } from './folio.js';
-import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js';
+import './controls.js';
+import { risk } from './model.js?v=2';
+import { mount } from './folio.js?v=2';
+import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=2';
 import { $, e, icon, btn, tool, modal, close, notify, fail } from './ui.js';
 
 let page = 'home',
@@ -71,17 +73,27 @@ function go(p, options = {}) {
   nav();
   document.title = 'Prop Desk · ' + pages[p];
   document.body.dataset.page = p;
-  if (!options.manage && !['board', 'ledger', 'market'].includes(p)) cleanup = mount(p, pages[p]);
+  if (!options.manage && !['board', 'ledger', 'market', 'vault', 'coach'].includes(p))
+    cleanup = mount(p, pages[p]);
   else {
     workspace(p, options);
     cleanup = () => {};
-    if (!['board', 'ledger', 'market'].includes(p))
+    if (!['board', 'ledger', 'market', 'vault', 'coach'].includes(p))
       $('#main').insertAdjacentHTML('afterbegin', btn(p, 'Back to story', 'arrow-left', 'outline'));
   }
 }
 function act(b) {
   const [a, k, index] = b.dataset.do.split(':');
   if (Object.hasOwn(pages, a)) return go(a);
+  if (a === 'buffer' || a === 'auto') {
+    const next = structuredClone(db),
+      r = next.accts[k];
+    if (!r || r.stage !== 'eval') return;
+    delete r.bufferOffset;
+    if (a === 'buffer')
+      r.bufferOffset = Number(document.querySelector('[data-buffer="' + k + '"]').value) - risk(r).headroom;
+    return done(next);
+  }
   if (a === 'manage') return go(page, { manage: true });
   if (a === 'collapse') {
     if (mobile.matches) return mobileNav(false);
@@ -112,8 +124,8 @@ $('#editor').onclick = (ev) => {
   if (ev.target === $('#editor') && ev.clientX < ev.target.getBoundingClientRect().left) close();
 };
 history.scrollRestoration = 'manual';
-import { workspace, find, detail, debt, month } from './views.js?v=folio1';
-import { editor, picker, special } from './forms.js';
+import { workspace, find, detail, debt, month } from './views.js?v=folio2';
+import { editor, picker, special } from './forms.js?v=2';
 import {
   apply,
   center,
@@ -124,8 +136,8 @@ import {
   reviewSync,
   disconnect,
   reconnect,
-} from './data.js';
-import { prior } from './model.js';
+} from './data.js?v=2';
+import { prior } from './model.js?v=2';
 function refresh() {
   const y = scrollY;
   const options = ['ledger', 'money', 'payouts', 'withdrawals', 'vault', 'options'].includes(page)

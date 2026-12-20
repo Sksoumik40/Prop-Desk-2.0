@@ -1,6 +1,6 @@
-import { db, types, day, stages, kinds, cats, paid } from './model.js';
+import { db, types, day, stages, kinds, cats, paid } from './model.js?v=2';
 import { $, btn, e, modal, notify } from './ui.js';
-import { account, linked } from './views.js';
+import { account, linked } from './views.js?v=folio2';
 const phaseOf = a => a && ['eval', 'funded', 'live'].includes(a.stage) ? a.stage : a?.passed ? 'funded' : 'eval';
 const newId = rows => { let id = Date.now(); while (rows.some(x => String(x.id) === String(id))) id++; return id; };
 const problem = message => { const el = $('#problem'); if (el) el.textContent = message; };
@@ -14,7 +14,7 @@ const blank = {
 export function picker() {
   modal(
     'Add entry',
-    `<div class="choices">${Object.entries(types)
+    `<div class="choices">${Object.entries(types).filter(([k])=>k!=='journal')
       .map(([k, [n, i]]) => btn('new:' + k, n, i))
       .join('')}</div>`,
   );
@@ -172,6 +172,7 @@ export function editor(k, index, link, done) {
     ev.preventDefault();
     const next = structuredClone(db);
     const row = { ...r, id: old?.id ?? newId(next[k]) };
+    if(k==='debts'&&!old) row.cardBalance=true;
     for (let key of inputs) {
       const field = controls[key],
         v = field.value.trim();
@@ -186,6 +187,7 @@ export function editor(k, index, link, done) {
     }
     if (k === 'debts' && (row.base || 0) + (row.log || []).reduce((sum, x) => sum + Number(x.amt || 0), 0) > row.total + .001) return problem('Recorded payments exceed the opening balance.');
     if (k === 'accts') {
+      if(row.dd!==r.dd||row.stage!==r.stage||row.ddRule!==r.ddRule)delete row.bufferOffset;
       if (row.dd !== r.dd) row.limEst = false;
       row.passed = ['funded', 'live', 'lost'].includes(row.stage);
       if (row.stage === 'lost') row.stage = 'failed';

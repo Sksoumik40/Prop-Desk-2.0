@@ -1,4 +1,5 @@
-import { db, fmt, total, cash, received, paid, active, day, demo, kinds } from './model.js';
+import { risk } from './model.js?v=2';
+import { db, fmt, total, cash, received, paid, active, day, demo, kinds } from './model.js?v=2';
 import { e, btn } from './ui.js';
 const sum = (r) => r.amt ?? r.pnl ?? 0;
 function group(rows, field = 'date', value = sum) {
@@ -158,7 +159,7 @@ function sheets(page) {
     );
     const streams = {
       'Cash curve': c,
-      'Trading P&L': [...l, ...db.journal],
+      'Trading P&L': [...l],
       'Options P&L': o,
       Payouts: p,
       'Trading costs': m,
@@ -173,34 +174,16 @@ function sheets(page) {
           .join('') +
         '</select>',
     );
-    bars(
-      'Account mix',
-      'All accounts',
-      a.length,
-      ['eval', 'funded', 'live', 'failed'].map((s, i) => [
-        ['Evaluations', 'Funded', 'Live', 'Closed'][i],
-        a.filter((x) => x.stage === s).length,
-      ]),
-      String,
-    );
-    bars('Cash flow', 'Retained cash', money(total(c)), [
-      ['Received', total(p)],
-      ['Trading costs', -total(m)],
-      ['Withdrawals', -total(w)],
-    ]);
     breakdown('Monthly cash flow', c, (x) => x.date.slice(0, 7));
   } else if (page === 'accounts') {
-    counts('All accounts', a);
     counts('Active accounts', a.filter(active));
-    counts(
-      'Passed evaluations',
-      a.filter((x) => x.passed),
-    );
+    counts('All accounts', a);
   } else if (['evals', 'live', 'funded'].includes(page)) {
     const stage = page === 'evals' ? 'eval' : page,
       rows = a.filter((x) => x.stage === stage),
       entries = l.filter((x) => x.phase === stage);
-    counts({ eval: 'Evaluations', live: 'Live accounts', funded: 'Funded accounts' }[stage], rows);
+    if (stage === 'eval' && rows.length) add('Drawdown remaining', gauges(rows), 'gauges');
+    else if (!rows.length) counts(stage + ' accounts', rows);
     if (rows.length) {
       const [part, controls] = period(page + 'progress', entries);
       bars(
@@ -216,56 +199,75 @@ function sheets(page) {
   } else if (page === 'options') {
     trend('Options P&L', 'Separate from cash', o);
     breakdown('Instrument results', o, 'sym');
-    recent('Daily results', o);
   } else if (page === 'money') {
     trend('Trading costs', 'Expenses', m);
     breakdown('Spending by firm', m, 'firm');
-    breakdown('Purchases & resets', m, (x) => kinds[x.kind] || x.kind);
   } else if (page === 'payouts' || page === 'withdrawals') {
     const payout = page === 'payouts',
       rows = payout ? p : w;
     trend(payout ? 'Payouts received' : 'Withdrawals', payout ? 'Received' : 'Personal', rows);
     breakdown(payout ? 'Monthly payouts' : 'Monthly withdrawals', rows, (x) => x.date.slice(0, 7));
     if (payout) breakdown('Payouts by firm', p, 'firm');
-    recent('Transaction history', rows);
-  } else if (page === 'vault') {
-    const d = db.debts;
-    bars(
-      'Payoff Vault',
-      'Remaining balance',
-      money(total(d.map((x) => ({ amt: x.total - paid(x) })))),
-      d.flatMap((x) => [
-        [x.name + ' · Original', x.total],
-        [x.name + ' · Paid', paid(x)],
-      ]),
-    );
-    trend(
-      'Payment history',
-      'Payments & adjustments',
-      d.flatMap((x) => x.log || []),
-    );
   } else if (page === 'performance' || page === 'analytics') {
     trend('Prop profit', 'Before withdrawals', profit);
     breakdown('Results by phase', l, 'phase');
     trend('Trading calendar', 'Logged trading P&L', l, true);
     breakdown('Net by firm', profit, 'firm');
-  } else if (page === 'coach') {
-    const [logged, controls] = period('sessions', l),
-      days = daily(logged);
-    bars(
-      'Session review',
-      'Logged trading days',
-      days.length,
-      [
-        ['Positive', days.filter((x) => x[1] > 0).length],
-        ['Negative', days.filter((x) => x[1] < 0).length],
-        ['Flat', days.filter((x) => !x[1]).length],
-      ],
-      String,
-      controls,
-    );
-    recent('Options review', o);
   }
+  const hints = {
+    home: [
+      ['Active accounts', a.filter(active).length],
+      ['Evaluations', a.filter((x) => x.stage === 'eval').length],
+      ['Funded', a.filter((x) => x.stage === 'funded').length],
+      ['Live', a.filter((x) => x.stage === 'live').length],
+    ],
+    accounts: [
+      ['Ever passed', a.filter((x) => x.passed).length],
+      ['Closed', a.filter((x) => !active(x)).length],
+      ['Firms', new Set(a.map((x) => x.firm)).size],
+    ],
+    money: [
+      ['Purchases', money(total(m.filter((x) => x.kind === 'buy')))],
+      ['Resets', money(total(m.filter((x) => x.kind === 'reset')))],
+      ['Entries', m.length],
+    ],
+    payouts: [
+      ['Received', p.length],
+      ['Pending', money(total(db.payouts.filter((x) => !received(x))))],
+      ['Average', p.length ? money(total(p) / p.length) : '—'],
+    ],
+    withdrawals: [
+      ['Entries', w.length],
+      ['Average', w.length ? money(total(w) / w.length) : '—'],
+      ['Retained', money(total(c))],
+    ],
+    options: [
+      ['Positive', o.filter((x) => x.amt > 0).length],
+      ['Negative', o.filter((x) => x.amt < 0).length],
+      ['Instruments', new Set(o.map((x) => x.sym)).size],
+    ],
+  };
+  const stage = page === 'evals' ? 'eval' : page;
+  const phase = l.filter((x) => x.phase === stage);
+  const info =
+    hints[page] ||
+    (['eval', 'funded', 'live'].includes(stage)
+      ? [
+          ['Active', a.filter((x) => x.stage === stage).length],
+          ['Entries', phase.length],
+          ['Phase total', money(total(phase))],
+        ]
+      : [
+          ['Trading days', daily(l).length],
+          ['Positive days', daily(l).filter((x) => x[1] > 0).length],
+          ['Trading P&L', money(total(l))],
+        ]);
+  for (const item of list)
+    if (!item.tag && !item.content.includes('class="duo"'))
+      item.content +=
+        '<div class="facts"><small>All time</small>' +
+        info.map(([k, v]) => '<div>' + k + '<b>' + v + '</b></div>').join('') +
+        '</div>';
   return list;
 }
 export function mount(page, label) {
@@ -279,7 +281,8 @@ export function mount(page, label) {
     index = positions.get(page) || 0,
     frame,
     points,
-    scrolling;
+    scrolling,
+    pos = index;
   function render() {
     stop();
     cards = sheets(page);
@@ -291,23 +294,27 @@ export function mount(page, label) {
     deck = main.querySelector('#deck');
     panels = [...deck.querySelectorAll('.leaf')];
     measure();
-    scrollTo({ top: index * step, behavior: 'instant' });
+    pos = index;
     draw();
   }
   function measure() {
     step = innerHeight;
-    main.firstChild.style.height = step * cards.length + 'px';
+    main.firstChild.style.height = '100dvh';
     points = panels.map((el) => {
       const old = el.style.transform;
       el.style.transform = 'none';
-      const f = el.querySelector('.focus polyline,.focus .ranks i,.focus'),
+      const f = el.querySelector('.focus polyline,.focus .ranks i,.dial') || el.querySelector('.focus') || el,
         r = f.getBoundingClientRect(),
         d = deck.getBoundingClientRect();
       const x = (r.left - d.left + r.width / 2) / d.width,
         y = (r.top - d.top + r.height / 2) / d.height;
       el.style.transform = old;
       el.style.transformOrigin = x * 100 + '% ' + y * 100 + '%';
-      let raw = f.points ? [...f.points].map((p) => p.y) : [140, 140];
+      let raw = f.points
+        ? [...f.points].map((p) => p.y)
+        : f.matches('.dial')
+          ? Array.from({ length: 51 }, (_, k) => 205 - 120 * Math.sin((Math.PI * k) / 50))
+          : [140, 140];
       return { x, y, raw };
     });
   }
@@ -315,13 +322,13 @@ export function mount(page, label) {
     ease = (x) => x * x * (3 - 2 * x);
   function draw() {
     frame = 0;
-    let pos = sat(scrollY / (step * (cards.length - 1))) * (cards.length - 1);
+
     let n = Math.floor(pos),
       q = ease(pos - n),
       depth = Math.sin(Math.PI * q) ** 2;
     index = Math.round(pos);
     positions.set(page, index);
-    document.body.style.setProperty('--gem', 0.14 * (1 - depth));
+    document.body.style.setProperty('--gem', (page === 'home' && index === 0 ? 0.76 : 0.14) * (1 - depth));
     panels.forEach((el, j) => {
       const dist = Math.abs(n + q - j),
         alpha = 1 - ease(sat((dist - 0.16) / 0.43));
@@ -366,18 +373,73 @@ export function mount(page, label) {
   }
   function stop() {
     cancelAnimationFrame(scrolling);
+    scrolling = 0;
   }
   function jump(i) {
-    stop();
+    if (scrolling || i === pos || i < 0 || i >= cards.length) return;
     const start = performance.now(),
-      y = scrollY;
+      from = pos;
     function tick(now) {
-      let f = reduced.matches ? 1 : sat((now - start) / 1150);
-      scrollTo({ top: y + (i * step - y) * ease(f), behavior: 'instant' });
+      const f = reduced.matches ? 1 : sat((now - start) / 880);
+      pos = from + (i - from) * f;
+      draw();
       if (f < 1) scrolling = requestAnimationFrame(tick);
+      else scrolling = 0;
     }
     scrolling = requestAnimationFrame(tick);
   }
+  let delta = 0,
+    last = 0,
+    touch = null,
+    locked = false;
+  function internal(t, d) {
+    for (let el = t; el && el !== main; el = el.parentElement)
+      if (
+        /auto|scroll/.test(getComputedStyle(el).overflowY) &&
+        el.scrollHeight > el.clientHeight + 2 &&
+        (d < 0 ? el.scrollTop > 1 : el.scrollTop + el.clientHeight < el.scrollHeight - 1)
+      )
+        return true;
+    return false;
+  }
+  function wheel(ev) {
+    if (ev.ctrlKey || internal(ev.target, ev.deltaY) || document.querySelector('dialog[open]')) return;
+    ev.preventDefault();
+    const now = performance.now(),
+      gap = now - last;
+    last = now;
+    if (gap > 120) locked = false;
+    if (scrolling || locked) {
+      delta = 0;
+      return;
+    }
+    if (gap > 160 || ev.deltaY * delta < 0) delta = 0;
+    delta += ev.deltaY * (ev.deltaMode ? 23 : 1);
+    if (Math.abs(delta) >= 65) {
+      jump(index + Math.sign(delta));
+      delta = 0;
+      locked = true;
+    }
+  }
+  function key(ev) {
+    if (ev.target.closest('input,select,textarea,dialog,button') || document.querySelector('dialog[open]'))
+      return;
+    const d = { ArrowUp: -1, PageUp: -1, ArrowDown: 1, PageDown: 1 }[ev.key];
+    if (d && !internal(ev.target, d)) {
+      ev.preventDefault();
+      jump(index + d);
+    }
+  }
+  function startTouch(ev) {
+    touch = ev.target.closest('input,select') ? null : [ev.touches[0].clientY, ev.target.scrollTop];
+  }
+  function endTouch(ev) {
+    if (!touch) return;
+    const d = touch[0] - ev.changedTouches[0].clientY;
+    touch = null;
+    if (Math.abs(d) > 48 && !internal(ev.target, d)) jump(index + Math.sign(d));
+  }
+  main.addEventListener('wheel', wheel, { passive: false });
   function click(ev) {
     const b = ev.target.closest('button');
     if (!b) return;
@@ -392,6 +454,16 @@ export function mount(page, label) {
       masked = !masked;
       render();
     }
+  }
+  function slide(ev) {
+    const el = ev.target;
+    if (!el.matches('[data-buffer]')) return;
+    const card = el.closest('.gauge'),
+      percent = (100 * el.value) / el.max;
+    card.querySelector('output').textContent = percent.toFixed(1) + '%';
+    card.querySelector('.arc').style.strokeDasharray = percent + ' 100';
+    card.querySelector('strong').textContent = money(+el.value) + ' left';
+    card.querySelector('[data-do^=buffer]').disabled = false;
   }
   function change(ev) {
     const t = ev.target;
@@ -411,9 +483,10 @@ export function mount(page, label) {
   });
   observer.observe(deck);
   const listeners = [
-    [window, 'scroll', schedule],
-    [window, 'wheel', stop],
-    [window, 'touchstart', stop],
+    [main, 'touchstart', startTouch],
+    [main, 'touchend', endTouch],
+    [window, 'keydown', key],
+    [main, 'input', slide],
     [main, 'change', change],
     [document, 'click', click],
   ];
@@ -422,8 +495,31 @@ export function mount(page, label) {
     stop();
     cancelAnimationFrame(frame);
     observer.disconnect();
+    main.removeEventListener('wheel', wheel);
     document.body.classList.remove('reading');
     document.body.style.removeProperty('--gem');
     for (const [o, k, f] of listeners) o.removeEventListener(k, f);
   };
+}
+
+function gauges(rows) {
+  return (
+    '<p>100% = full drawdown available · Slide to preview, then save to calibrate. P&L updates the estimate.</p><div class="gaugegrid">' +
+    rows
+      .map((a) => {
+        const i = db.accts.indexOf(a),
+          dd = Math.abs(a.dd || 0),
+          r = risk(a);
+        const left = Math.min(dd, Math.max(0, r.headroom)),
+          percent = dd ? (100 * left) / dd : 0;
+        return `<article class="gauge"><button data-do="detail:${i}">${e(a.name || a.firm)} ↗</button>
+<span>${e(a.firm)} · ${e(a.size)}</span><svg class="dial" viewBox="0 0 200 108"><path d="M12 100 A88 88 0 0 1 188 100"/><path class="arc" pathLength="100" stroke-dasharray="${percent} 100" d="M12 100 A88 88 0 0 1 188 100"/></svg>
+<output>${dd ? percent.toFixed(1) + '%' : '—'}</output><strong>${dd ? money(left) + ' left' : 'Set drawdown'}</strong>
+<input data-buffer="${i}" aria-label="Remaining drawdown" type="range" min="0" max="${dd}" step=".01" value="${left}" ${dd ? '' : 'disabled'}>
+<span>Limit ${money(dd)} · P&L ${money(r.value)}</span><span>${a.target ? money(Math.max(0, a.target - r.value)) + ' to target' : 'No target'}</span>
+<div>${btn('edit:accts:' + i, 'Edit', 'pencil')} <button data-do="buffer:${i}" disabled>Save</button> ${a.bufferOffset != null ? btn('auto:' + i, 'Auto', 'undo-2') : ''}</div></article>`;
+      })
+      .join('') +
+    '</div>'
+  );
 }

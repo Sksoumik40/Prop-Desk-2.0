@@ -1,0 +1,331 @@
+#workspace:before {
+  background: url(art/carbon.webp) center 45% / min(40%, 65vh) auto no-repeat;
+  mix-blend-mode: screen;
+  opacity: var(--gem, 0.12);
+}
+body[data-page] {
+  --bg: #0e0e10;
+}
+.cover .fsplit {
+  grid-template-columns: 32% 35% 33%;
+}
+.cover .focus {
+  grid-column: 3;
+  border: none;
+  padding: 0;
+}
+.cover .big strong {
+  font-size: min(5cqw, 8vh);
+}
+.cover .big {
+  padding: 0;
+}
+#deck .leaf:not(.cover) h2 {
+  font-size: min(5.3cqw, 7vh);
+}
+.facts {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 2vh 0;
+  border-block: 1px solid var(--edge);
+  color: var(--dim);
+}
+.facts b {
+  display: block;
+  color: var(--ink);
+  font: clamp(19px, 2.2vw, 36px) var(--serif);
+}
+.gaugegrid,
+.reviews,
+.compact,
+.compact details > div {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+.gaugegrid {
+  overflow: auto;
+  padding: 8px;
+}
+.gauges p {
+  margin: 1.5vh 0;
+  text-align: center;
+}
+.gauge,
+.reviews section,
+.compact section,
+details {
+  background: #1c1b1bce;
+  border: 1px solid var(--edge);
+  padding: 18px;
+  border-radius: 12px;
+}
+.gauge {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  align-content: center;
+}
+.gauge > button {
+  font: 21px var(--serif);
+}
+.gauge output {
+  font: 30px var(--serif);
+  margin-top: -42px;
+}
+.dial {
+  width: min(100%, 20vh);
+  fill: none;
+  stroke: #ffffff1d;
+  stroke-width: 11;
+  stroke-linecap: round;
+}
+.arc {
+  stroke: #a4d3bb;
+  transition: stroke-dasharray 0.14s;
+}
+.gauge input {
+  accent-color: var(--ink);
+  padding: 0;
+  cursor: ew-resize;
+}
+.gauge > div {
+  display: flex;
+  gap: 12px;
+}
+.gauge button:disabled {
+  opacity: 0.35;
+}
+.gauge span,
+.reviews small {
+  font-size: 13px;
+  color: var(--dim);
+}
+.compact details {
+  grid-column: 1/-1;
+}
+summary {
+  cursor: pointer;
+  font: 24px var(--serif);
+  padding: 8px;
+}
+.compact article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--edge);
+}
+.compact article button {
+  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.compact h3 {
+  margin: 0 0 14px;
+  font-size: 24px;
+}
+body[data-page='board'] #main {
+  max-width: 1200px;
+  padding-inline: 3%;
+}
+.reviews {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr));
+}
+.reviews button {
+  font: 25px var(--serif);
+}
+.reviews p {
+  margin: 12px 0;
+  color: var(--ink);
+}
+.reviews small {
+  line-height: 1.6;
+}
+.marketFrame {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  width: 100%;
+  height: 55vh;
+  margin: 16px 0;
+}
+#choice {
+  margin: auto;
+  inset: 0;
+  width: min(380px, 94vw);
+  height: fit-content;
+  max-height: 78dvh;
+  background: #19191b;
+  color: var(--ink);
+  padding: 16px;
+  border: 1px solid #f3ebdd48;
+  border-radius: 16px;
+}
+#choice::backdrop {
+  background: #0009;
+}
+.chooseTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#choice button {
+  font-size: 15px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+#choice button[hidden] {
+  display: none;
+}
+#choice button:hover,
+#choice .chosen {
+  background: var(--ink);
+  color: #181818;
+}
+.pickGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  gap: 3px;
+  margin: 12px 0;
+}
+.pickGrid.months {
+  grid-template-columns: repeat(3, 1fr);
+}
+.opts {
+  display: grid;
+  max-height: 52vh;
+  overflow: auto;
+  margin-top: 8px;
+}
+.opts button {
+  justify-content: start;
+  text-align: left;
+}
+select,
+input[type='date'],
+input[type='month'] {
+  appearance: none;
+  cursor: pointer;
+  background-color: #1d1c1b;
+}
+input::-webkit-calendar-picker-indicator {
+  pointer-events: none;
+  opacity: 0.6;
+}
+@media (max-width: 810px) {
+  .cover .fsplit {
+    grid-template-columns: 100%;
+  }
+  .cover .focus {
+    grid-column: 1;
+  }
+  .cover .big strong {
+    font-size: min(10vw, 5vh);
+  }
+  #workspace:before {
+    background-size: 49% auto;
+    background-position: 98% 27%;
+  }
+  .facts {
+    font-size: 11px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .facts small {
+    display: none;
+  }
+  .facts b {
+    font-size: 16px;
+  }
+  #deck .leaf:not(.cover) h2 {
+    font-size: 8vw;
+  }
+  body[data-page='board'] #main {
+    padding-top: 76px;
+  }
+  .gaugegrid {
+    grid-template-columns: 1fr;
+  }
+}
+.compact article button:last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.compact .pair {
+  min-width: 0;
+}
+.compact article .monogram {
+  display: none;
+}
+.compact .pair small,
+.compact .pair b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.compact details > div {
+  margin-top: 15px;
+}
+.gauge button {
+  font-size: 14px;
+}
+.gauge > button {
+  font-size: 18px;
+}
+.gauge header {
+  position: static;
+}
+.gauge .dial {
+  max-width: 165px;
+}
+#main .gauge input {
+  background: none;
+  border: 0;
+  height: 20px;
+}
+.gauge output {
+  line-height: 1.1;
+}
+body.reading {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body.reading #deck {
+  touch-action: pan-y;
+}
+#choice .opts button {
+  min-height: 42px;
+}
+#choice .chooseTop input {
+  width: 80%;
+}
+@media (min-width: 811px) {
+  .cover .period input {
+    width: 43%;
+  }
+  .cover .mini .period input {
+    width: 44%;
+  }
+}
+@media (max-width: 810px) {
+  #workspace:before {
+    background-position: 98% 24%;
+    background-size: min(46vw, 20vh) auto;
+  }
+  .cover .big {
+    min-height: 10vh;
+  }
+}
+@media (max-width: 500px) {
+  .compact article {
+    font-size: 13px;
+  }
+  .compact article button:last-child {
+    font-size: 12px;
+  }
+}

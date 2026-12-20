@@ -15,9 +15,9 @@ import {
   series,
   risk,
   paid,
-} from './model.js';
+} from './model.js?v=2';
 import { $, all, icon, btn, e, date, tool, modal } from './ui.js';
-export const flows = keys.filter((k) => k !== 'accts' && k !== 'debts');
+export const flows = keys.filter((k) => k !== 'journal' && k !== 'accts' && k !== 'debts');
 export const account = (r) => db.accts.find((x) => String(x.id) === String(r.acct));
 export const linked = (r, a) => String(r.acct) === String(a.id);
 const title = (tag, words, actions = '') =>
@@ -171,7 +171,7 @@ function ledger(o) {
         'outline',
       ),
     ) +
-    `<div class="filters">${search()}${select('category', 'Category', { all: 'All activity', ...Object.fromEntries(keys.filter((k) => k !== 'accts').map((k) => [k, types[k][0]])) }, o.category)}<input type="date" id="onDate" aria-label="Filter day" value="${e(o.date || '')}">${btn('ledger', 'Clear', 'x')}</div><div id="scope"></div><div id="results"></div>`;
+    `<div class="filters">${search()}${select('category', 'Category', { all: 'All activity', ...Object.fromEntries(keys.filter((k) => k !== 'journal' && k !== 'accts' && k !== 'debts').map((k) => [k, types[k][0]])) }, o.category)}<input type="date" id="onDate" aria-label="Filter day" value="${e(o.date || '')}">${btn('ledger', 'Clear', 'x')}</div><div id="scope"></div><div id="results"></div>`;
   const allRows = entries();
   function draw() {
     const cat = $('#category').value,
@@ -251,7 +251,7 @@ function analytics({ startDate, endDate } = {}) {
     ]) +
     `<div class="analysis"><div><h3>Monthly cash curve</h3><p>Running net after costs and withdrawals. Select a candle to review its month.</p>
  ${controls}<div class="candles">${data.map(({ m, start, end, low, high }) => `<button data-do="month:${m}" style="--a:${y(low)}%;--b:${y(high) - y(low)}%;--c:${y(Math.min(start, end))}%;--d:${Math.abs(y(end) - y(start))}%;--col:${end >= start ? 'var(--green)' : 'var(--red)'}" title="${m} · ${fmt(end - start)}"><i></i><span>${m ? date(m + '-01').split(' ')[0] : '—'}</span></button>`).join('') || empty()}</div></div>
- <div><h3>Monthly goal</h3><div class="goalNumber">${goal ? Math.round((got / goal) * 100) + '%' : '—'}</div><p>${fmt(got)} received ${goal ? 'of ' + fmt(goal) : 'this month'}</p><meter value="${got}" max="${goal || 1}"></meter>${pair('Pending payouts', fmt(total(db.payouts.filter((x) => !received(x))))) + pair('Total payoff balance', fmt(db.debts.reduce((n, r) => n + r.total - paid(r), 0)))}</div></div>
+ <div><h3>Monthly goal</h3><div class="goalNumber">${goal ? Math.round((got / goal) * 100) + '%' : '—'}</div><p>${fmt(got)} received ${goal ? 'of ' + fmt(goal) : 'this month'}</p><meter value="${got}" max="${goal || 1}"></meter>${pair('Pending payouts', fmt(total(db.payouts.filter((x) => !received(x))))) + pair('Total payoff balance', fmt(db.debts.filter((x) => x.cardBalance).reduce((n, r) => n + r.total - paid(r), 0)))}</div></div>
  <h3>Net return by firm</h3>${byFirm.map((r) => `<div class="row firm"><b>${e(r.name)}</b><span>${fmt(r.out)} received</span><span>${fmt(r.cost)} spent</span><b class="${tone(r.out - r.cost)}">${fmt(r.out - r.cost)}</b></div>`).join('') || empty()}`;
   const panel = $('#monthlyWindow');
   if (panel) {
@@ -297,61 +297,211 @@ const labels = {
   options: 'Options',
 };
 function board() {
+  const column = (stage) => {
+    const rows = db.accts.filter((a) => a.stage === stage);
+    const content =
+      rows
+        .map((a) => {
+          const i = db.accts.indexOf(a);
+          return `<article><button data-do="detail:${i}">${identity(a)}</button>${btn('edit:accts:' + i, 'Edit', 'pencil')}</article>`;
+        })
+        .join('') || '<p>No accounts</p>';
+    const head = e(stages[stage]) + ' · ' + rows.length;
+    return stage === 'failed'
+      ? `<details><summary>${head}</summary><div>${content}</div></details>`
+      : `<section><h3>${head}</h3>${content}</section>`;
+  };
   $('#main').innerHTML =
     title('Account lifecycle', 'Board', btn('new:accts', 'New account', 'plus', 'outline')) +
-    `<div class="analysis" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))">${Object.entries(
-      stages,
+    '<div class="compact">' +
+    ['eval', 'funded', 'live', 'failed'].map(column).join('') +
+    '</div>';
+}
+function vault() {
+  const cards = db.debts.filter((r) => r.cardBalance === true);
+  const rows = cards
+    .map(
+      (r) =>
+        `<button class="row debt" data-do="debt:${db.debts.indexOf(r)}"><span>${e(r.name)}</span><meter value="${paid(r)}" max="${r.total || 1}"></meter><b>${fmt(r.total - paid(r))} left</b>${icon('arrow-up-right')}</button>`,
     )
-      .map(([stage, label]) => {
-        const rows = db.accts.filter((a) => a.stage === stage);
-        return `<section><h3>${e(label)} · ${rows.length}</h3>${rows.map((a) => `<div class="pairline"><span>${identity(a)}</span>${btn('detail:' + db.accts.indexOf(a), 'Open', 'arrow-up-right')}</div><div class="inline">${btn('edit:accts:' + db.accts.indexOf(a), 'Edit phase', 'pencil')}</div>`).join('') || empty('No accounts in this phase.')}</section>`;
-      })
-      .join('')}</div>`;
+    .join('');
+  $('#main').innerHTML =
+    title('Personal cards', 'Payoff Vault', btn('new:debts', 'Add card balance', 'plus', 'gold')) +
+    summary([
+      ['Outstanding', fmt(cards.reduce((s, r) => s + r.total - paid(r), 0))],
+      ['Cards', cards.length],
+      ['Minimums due', fmt(cards.reduce((s, r) => s + (paid(r) < r.total ? r.minPay || 0 : 0), 0))],
+    ]) +
+    '<p>Use a nickname only. Record payments here separately from withdrawals.</p>' +
+    (rows || empty('Add your first card balance to begin.')) +
+    (cards.length < db.debts.length
+      ? '<details><summary>Previous balances · excluded from card totals</summary>' +
+        db.debts
+          .map((r, i) =>
+            r.cardBalance
+              ? ''
+              : btn('debt:' + i, r.name + ' · ' + fmt(r.total - paid(r)), 'arrow-up-right', 'outline'),
+          )
+          .join('') +
+        '</details>'
+      : '');
 }
 function coach() {
-  const daily = new Map();
-  for (const r of db.pnl) daily.set(r.date, (daily.get(r.date) || 0) + r.amt);
-  const values = [...daily.values()],
-    wins = values.filter((v) => v > 0),
-    losses = values.filter((v) => v < 0);
-  const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
-  const open = db.accts
+  const { pnl, accts, money, payouts, optx, personal, debts } = db;
+  const p = payouts.filter(received),
+    gross = total(p) - total(money),
+    left = gross - total(personal);
+  const by = (rows, f) => {
+    const m = new Map();
+    for (const r of rows) m.set(f(r), (m.get(f(r)) || 0) + Math.round(r.amt * 100) / 100);
+    return [...m].sort((a, b) => b[1] - a[1]);
+  };
+  const days = by(pnl, (r) => r.date),
+    win = days.filter((x) => x[1] > 0),
+    loss = days.filter((x) => x[1] < 0);
+  const firms = by([...p, ...money.map((x) => ({ ...x, amt: -x.amt }))], (x) => x.firm || 'Other');
+  const resets = money.filter((r) => r.kind === 'reset');
+  const open = accts
     .filter(active)
     .filter((a) => a.dd)
     .sort((a, b) => risk(a).headroom - risk(b).headroom);
+  const pass = accts.filter((a) => a.passed).length,
+    fail = accts.filter((a) => a.stage === 'failed' && !a.passed).length;
+  const insight = (heading, body, tip, page) =>
+    `<section><button data-do="${page}">${heading} ↗</button><p>${e(body)}</p><small>${e(tip)}</small></section>`;
+  const pair = (x) => (x ? x[0] + ' (' + fmt(x[1]) + ')' : '—');
+  const ops = by(optx, (r) => r.sym || 'Other'),
+    spend = by(personal, (r) => cats[r.cat] || r.cat || 'Other');
+  const cards = debts.filter((x) => x.cardBalance && paid(x) < x.total).sort((a, b) => b.rate - a.rate);
+  const avg = (xs) => (xs.length ? fmt(xs.reduce((s, x) => s + x[1], 0) / xs.length) : '—');
+  const phase = ['eval', 'funded', 'live']
+    .map((s) => stages[s] + ' ' + fmt(total(pnl.filter((x) => x.phase === s))))
+    .join(' · ');
   $('#main').innerHTML =
-    title('Trading discipline', 'Trading coach', btn('new:journal', 'Journal entry', 'plus', 'outline')) +
+    title('Local analysis · all records', 'Trading Coach') +
     summary([
-      ['Logged trading days', values.length],
-      ['Average winning day', fmt(avg(wins))],
-      ['Average losing day', fmt(avg(losses))],
-      ['Worst logged day', values.length ? fmt(Math.min(...values)) : '—'],
+      ['Prop profit', fmt(gross)],
+      ['After withdrawals', fmt(left)],
+      ['Trading days', days.length],
+      ['Positive days', days.length ? Math.round((100 * win.length) / days.length) + '%' : '—'],
     ]) +
-    `<div class="analysis"><section><h3>Pre-session review</h3><p>Define your maximum loss, position size and stop before entering. Avoid increasing risk to recover losses.</p><h3>Account cushions</h3>${open.map((a) => pair(a.name, fmt(risk(a).headroom))).join('') || empty('No active accounts with drawdown limits.')}</section><section><h3>Journal</h3><p>Review your decisions and execution, not just the result. These observations are calculated locally, not generated by an AI service.</p>${
-      entries()
-        .filter((x) => x.k === 'journal')
-        .map(transaction)
-        .join('') || empty('No journal entries yet.')
-    }</section></div>`;
+    '<div class="reviews">' +
+    insight(
+      'Cash discipline',
+      fmt(total(p)) +
+        ' received, ' +
+        fmt(total(money)) +
+        ' spent and ' +
+        fmt(total(personal)) +
+        ' withdrawn. Largest withdrawal category: ' +
+        pair(spend[0]) +
+        '.',
+      left < 0
+        ? 'Withdrawals and costs exceed receipts. Review the gap before another withdrawal.'
+        : gross > 0
+          ? 'You kept ' + ((100 * left) / gross).toFixed(1) + '% of prop profit after withdrawals.'
+          : 'Track received payouts separately from pending amounts.',
+      'withdrawals',
+    ) +
+    insight(
+      'Daily performance',
+      'Average positive day ' + avg(win) + ' · Average loss ' + avg(loss) + '. ' + phase,
+      loss.length
+        ? 'Review ' +
+            pair(loss.at(-1)) +
+            ' before sizing your next session. Multiple accounts can share a trading day.'
+        : 'No losing day logged. Confirm the sample includes losses.',
+      'performance',
+    ) +
+    insight(
+      'Evaluation discipline',
+      pass +
+        ' passed · ' +
+        fail +
+        ' closed without a pass · ' +
+        accts.filter((a) => a.stage === 'funded').length +
+        ' currently funded. ' +
+        resets.length +
+        ' resets cost ' +
+        fmt(total(resets)) +
+        '.',
+      pass
+        ? 'Total recorded trading costs per pass: ' +
+            fmt(total(money) / pass) +
+            '. Compare this with actual payouts before buying another evaluation.'
+        : 'Set a reset budget before starting the next account.',
+      'evals',
+    ) +
+    insight(
+      'Firm returns',
+      'Highest net: ' + pair(firms[0]) + '. Lowest: ' + pair(firms.at(-1)) + '.',
+      firms.at(-1)?.[1] < 0
+        ? 'Review fees at the lowest-return firm before renewing. New accounts may still be awaiting payouts.'
+        : 'Compare received cash against fees at each firm.',
+      'payouts',
+    ) +
+    insight(
+      'Risk first',
+      open.length
+        ? 'Smallest estimated cushion: ' + open[0].name + ' · ' + fmt(risk(open[0]).headroom)
+        : 'No active limits recorded.',
+      open.length && risk(open[0]).headroom < open[0].dd * 0.25
+        ? 'Less than a quarter of the limit remains. Check firm rules before trading again.'
+        : 'Confirm end-of-day estimates against the firm dashboard.',
+      'accounts',
+    ) +
+    insight(
+      'Options',
+      optx.length + ' entries · ' + fmt(total(optx)) + '. Lowest instrument: ' + pair(ops.at(-1)) + '.',
+      total(optx) < 0
+        ? 'Review position size and maximum loss on the weakest instrument.'
+        : 'Keep these results separate from prop cash.',
+      'options',
+    ) +
+    insight(
+      'Payout pipeline',
+      p.length + ' received · ' + fmt(total(payouts.filter((x) => !received(x)))) + ' pending or requested.',
+      'Only count settled payouts when planning withdrawals.',
+      'payouts',
+    ) +
+    insight(
+      'Card review',
+      cards.length +
+        ' open card balances · ' +
+        fmt(cards.reduce((s, x) => s + x.total - paid(x), 0)) +
+        ' remaining.',
+      cards[0]?.rate
+        ? 'After minimums, review the highest APR first: ' + cards[0].name + '.'
+        : 'Add APR and minimum payments for a payoff comparison.',
+      'vault',
+    ) +
+    '</div>';
 }
 function market() {
+  const symbols = [
+    ['CME_MINI:NQ1!', 'Nasdaq'],
+    ['CME_MINI:ES1!', 'S&P 500'],
+    ['COMEX:GC1!', 'Gold'],
+  ];
   $('#main').innerHTML =
-    title('Market workspace', 'Market') +
-    `<div class="analysis"><section><h3>Futures watchlist</h3><p>Open an external chart for current market information. Live quotes are not connected to this desk.</p>${[
-      ['NQ', 'Nasdaq futures'],
-      ['GC', 'Gold futures'],
-      ['ES', 'S&P 500 futures'],
-    ]
-      .map(
-        ([sym, name]) =>
-          `<div class="pairline"><span>${name}</span><a href="https://www.tradingview.com/symbols/${sym}1!/" target="_blank" rel="noopener noreferrer">${sym} chart ↗</a></div>`,
-      )
-      .join(
-        '',
-      )}</section><section><h3>Economic calendar</h3><p>Check scheduled releases before trading.</p><a href="https://www.tradingview.com/economic-calendar/" target="_blank" rel="noopener noreferrer">Open economic calendar ↗</a></section></div>`;
+    title('TradingView · quotes may be delayed', 'Market') +
+    `<div class="inline">${symbols.map(([s, n], i) => `<button class="outline" data-symbol="${i}">${n}</button>`).join('')}<a id="chartLink" target="_blank" rel="noopener noreferrer">Open futures ↗</a></div><iframe class="marketFrame" title="Futures chart" referrerpolicy="no-referrer"></iframe><p>Embedded OANDA index and spot charts are indicative. Futures prices differ. Use Open futures for the selected contract.</p><h3>Economic calendar</h3><a target="_blank" rel="noopener noreferrer" href="https://www.tradingview.com/economic-calendar/">Open calendar ↗</a><iframe title="Economic calendar" class="marketFrame" src="https://www.tradingview-widget.com/embed-widget/events/?locale=en#%7B%22colorTheme%22%3A%22dark%22%2C%22width%22%3A%22100%25%22%2C%22height%22%3A%22100%25%22%2C%22currencyFilter%22%3A%22USD%22%7D"></iframe>`;
+  function show(i) {
+    const symbol = encodeURIComponent(symbols[i][0]);
+    $('#chartLink').textContent = 'Open ' + ['NQ', 'ES', 'GC'][i] + ' futures ↗';
+    $('#chartLink').href = 'https://www.tradingview.com/chart/?symbol=' + symbol;
+    $('.marketFrame').src =
+      'https://www.tradingview.com/widgetembed/?symbol=' +
+      encodeURIComponent(['OANDA:NAS100USD', 'OANDA:SPX500USD', 'OANDA:XAUUSD'][i]) +
+      '&interval=D&theme=dark&timezone=America%2FNew_York&locale=en&hideideas=1';
+    document.querySelectorAll('[data-symbol]').forEach((b, j) => b.classList.toggle('gold', i === j));
+  }
+  document.querySelectorAll('[data-symbol]').forEach((b, i) => (b.onclick = () => show(i)));
+  show(0);
 }
 export function workspace(page, options = {}) {
   $('#main').innerHTML = '';
+  if (page === 'vault') return vault();
   if (Object.hasOwn(phasePages, page))
     return accounts({ ...options, phase: phasePages[page], title: labels[page] });
   if (Object.hasOwn(moneyPages, page))
