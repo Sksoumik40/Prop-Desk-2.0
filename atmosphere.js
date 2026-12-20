@@ -8,7 +8,7 @@ export function atmosphere(canvas) {
     width,
     height,
     stop = false,
-    last = 0;
+    last = 0, frame = 0;
   const grain = document.createElement('canvas'),
     g = grain.getContext('2d');
   grain.width = grain.height = 200;
@@ -23,8 +23,8 @@ export function atmosphere(canvas) {
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
-      r = Math.min(1.6, devicePixelRatio);
-    if (!w) return;
+      r = Math.min(2, window.devicePixelRatio || 1);
+    if (!w || !h) return;
     canvas.width = width = w * r;
     canvas.height = height = h * r;
     ctx.setTransform(r, 0, 0, r, 0, 0);
@@ -45,13 +45,14 @@ export function atmosphere(canvas) {
       ctx.restore();
     };
     ctx.globalCompositeOperation = 'lighter';
-    glow(center, 0.45, 0.45, 0.6, '#0b4136');
-    glow(center + 0.1, 0.35, 0.26, 0.45, '#24513b');
+    glow(center, 0.45, 0.49, 0.65, '#093b2e');
+    glow(center + 0.12, 0.58, 0.24, 0.30, '#15513c');
+    glow(center + 0.1, 0.35, 0.26, 0.45, '#1c4936');
     glow(0.97, 0.12, 0.37, 0.5, '#07261f');
     glow(0.43, 0.62, 0.27, 0.2, '#2e2613');
-    glow(0.8, 0.45, 0.16, 0.39, '#534120');
+    glow(0.8, 0.45, 0.16, 0.39, '#42351d');
     const gauss = () => rand() + rand() + rand() + rand() - 2;
-    for (let i = 0; i < (narrow ? 8000 : 26000); i++) {
+    for (let i = 0; i < (narrow ? 6500 : 19000); i++) {
       let x = rand(),
         s = i % 5;
       let y =
@@ -71,7 +72,7 @@ export function atmosphere(canvas) {
       ctx.beginPath();
       ctx.arc(px, py, size, 0, 7);
       ctx.fill();
-      if (size > 0.92 && a > 0.33) {
+      if (size > 0.78 && a > 0.24) {
         stars.push([x, y, size, rand() * 7]);
         glow(x, y, 8 / w, 8 / h, '#bc893a65');
       }
@@ -92,13 +93,13 @@ export function atmosphere(canvas) {
       ])
         grad.addColorStop(i, gold ? c : '#398d76');
       ctx.strokeStyle = grad;
-      for (let j = 0; j < 62; j++) {
-        const v = j / 62;
-        ctx.globalAlpha = j === 0 || j === 61 ? 0.63 : 0.04 + rand() * 0.17;
+      for (let j = 0; j < 42; j++) {
+        const v = j / 41;
+        ctx.globalAlpha = j === 0 || j === 41 ? 0.63 : 0.04 + rand() * 0.17;
         ctx.lineWidth = j === 0 ? 0.9 : 0.28 + rand() * 0.34;
         ctx.beginPath();
-        for (let l = 0; l <= 350; l++) {
-          const t = l / 350;
+        for (let l = 0; l <= 240; l++) {
+          const t = l / 240;
           const y =
             family === 0
               ? 0.58 +
@@ -120,35 +121,41 @@ export function atmosphere(canvas) {
       }
     }
     ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 0.85;
+    ctx.globalAlpha = 0.65;
     ctx.fillStyle = ctx.createPattern(grain, 'repeat');
     ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 1;
   }
   const shine = document.createElement('canvas');
   shine.className = 'shine';
+  shine.setAttribute('aria-hidden', 'true');
+  shine.style.pointerEvents = 'none';
   canvas.after(shine);
   const hctx = shine.getContext('2d');
   function paint(now) {
     if (stop) return;
-    if (now - last > 58 && !document.hidden) {
+    if (now - last > 40 && !document.hidden) {
       last = now;
       const w = shine.width,
         h = shine.height;
       hctx.clearRect(0, 0, w, h);
-      hctx.fillStyle = '#ffedc6';
+      hctx.globalCompositeOperation = 'source-over';
       for (const [x, y, s, k] of stars) {
         const a = (1 + Math.sin(now * 0.0016 * (0.5 + k / 4) + k * 17)) / 2;
-        hctx.globalAlpha = a * 0.9;
-        hctx.fillRect(w * x - 0.65, h * y - 0.65, 1.3, 1.3);
+        hctx.fillStyle = k < 3 ? '#c8f4dc' : '#ffedc6';
+        hctx.globalAlpha = 0.12 + a * 0.72;
+        hctx.beginPath();
+        hctx.arc(w * x, h * y, s * (0.55 + a * 0.45), 0, Math.PI * 2);
+        hctx.fill();
         if (k > 5.8) {
           hctx.globalAlpha = a ** 3 * 0.88;
-          const d = 2 + a * 4;
+          const d = 1.5 + a * 3;
           hctx.fillRect(w * x - d, h * y - 0.45, d * 2, 0.9);
           hctx.fillRect(w * x - 0.4, h * y - d * 1.4, 0.8, d * 2.8);
         }
       }
     }
-    requestAnimationFrame(paint);
+    frame = requestAnimationFrame(paint);
   }
   function fit() {
     resize();
@@ -163,9 +170,11 @@ export function atmosphere(canvas) {
     timer = setTimeout(fit, 90);
   });
   ob.observe(canvas);
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(paint);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) frame = requestAnimationFrame(paint);
   return () => {
     stop = true;
+    cancelAnimationFrame(frame);
+    shine.remove();
     ob.disconnect();
     clearTimeout(timer);
   };
@@ -178,6 +187,7 @@ export function morph(canvas, t) {
     w = canvas.width,
     h = canvas.height;
   ctx.clearRect(0, 0, w, h);
+  if (!w || !h || !Number.isFinite(t)) return;
   if (t < 1.18 || t > 2.82 || Math.abs(t - 2) < 0.18) return;
   const second = t > 2,
     p = (t - (second ? 2 : 1) - 0.18) / 0.64;
@@ -186,8 +196,9 @@ export function morph(canvas, t) {
   const cx = w * (w > h ? 0.73 : 0.5),
     cy = h * (w > h ? 0.5 : 0.68);
   const size = Math.min(w * 0.22, h * 0.33);
+  ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.lineWidth = 1;
+  ctx.lineWidth = 0.85;
   for (let strand = 0; strand < 46; strand++) {
     const group = strand % 4,
       v = strand / 45;
@@ -205,16 +216,20 @@ export function morph(canvas, t) {
       ctx.lineTo(x, y);
     }
     ctx.globalAlpha = intensity * (strand % 9 === 0 ? 0.75 : 0.27);
-    ctx.strokeStyle = ['#efc977', '#67caa5', '#a9cbb6', '#af8042'][group];
+    ctx.strokeStyle = ['#e5c58a', '#68c5a0', '#b6d7c5', '#ad8050'][group];
     ctx.stroke();
   }
+  ctx.restore();
 }
 export function pageArt(page) {
+  const title = document.querySelector('.pageTitle');
+  if (!title) return () => {};
   const c = document.createElement('canvas');
+  c.setAttribute('aria-hidden', 'true');
   c.className = 'tapestry';
   c.width = 1750;
   c.height = 410;
-  document.querySelector('.pageTitle').prepend(c);
+  title.prepend(c);
   const ctx = c.getContext('2d');
   let seed = 18,
     rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -241,11 +256,11 @@ export function pageArt(page) {
     for (let j = 0; j <= 360; j++) {
       const u = j / 360,
         ang = Math.PI * u * 2;
-      if (page === 'accounts') {
+      if (['accounts', 'board', 'evals', 'funded', 'live'].includes(page)) {
         const x = 490 * Math.cos(ang + a * 1.9),
           y = (61 + 96 * a) * Math.sin(ang * 2 + 3 * a);
         ctx.lineTo(892 + x, 198 + y + x * 0.07);
-      } else if (page === 'ledger') {
+      } else if (['ledger', 'spent', 'payouts', 'withdrawals', 'vault', 'money'].includes(page)) {
         ctx.lineTo(u * 1750, 208 + (54 + 73 * a) * Math.sin(ang * 1.5 + a * 2) - 60 * Math.cos(ang));
       } else {
         ctx.lineTo(
@@ -271,5 +286,8 @@ export function pageArt(page) {
   };
   if (!matchMedia('(prefers-reduced-motion:reduce)').matches)
     window.addEventListener('scroll', move, { passive: true });
-  return () => window.removeEventListener('scroll', move);
+  return () => {
+    window.removeEventListener('scroll', move);
+    c.remove();
+  };
 }
