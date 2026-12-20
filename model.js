@@ -253,11 +253,13 @@ export function series(rows, range = 90) {
   let dates = [...m.keys()].sort();
   let start = range ? day(range - 1) : dates[0] || day(29);
   const initial = total(rows.filter((x) => !x.date || x.date < start));
-  let value = initial,
+  let cents = Math.round(initial * 100),
+    value = initial,
     points = [{ date: start, value }];
   for (let date of dates)
     if (date >= start) {
-      value += m.get(date) / 100;
+      cents += m.get(date);
+      value = cents / 100;
       points.push({ value, date });
     }
   if (points.at(-1).date < today) points.push({ date: today, value });
@@ -280,8 +282,20 @@ export function risk(a) {
         : ['Tradeify', 'Lucid Trading', 'MyFundedFutures'].includes(a.firm)
           ? 'eod100'
           : 'static';
-  const rule = a.ddRule || auto,
+  const rule = Object.hasOwn(cap, a.ddRule) ? a.ddRule : auto,
     high = Math.max(...series(phase, 0).map((p) => p.value), 0),
     floor = cap[rule] == null ? -dd : Math.min(high - dd, cap[rule]);
   return { value: total(phase), floor, headroom: total(phase) - floor, rule };
+}
+
+// Explicit financial measures; options and withdrawals remain separate.
+export function financialSummary(d = db) {
+  const payouts = total(d.payouts.filter(received));
+  const costs = total(d.money);
+  const withdrawals = total(d.personal);
+  return { payouts, costs, withdrawals,
+    propProfit: Math.round((payouts - costs) * 100) / 100,
+    retainedCash: Math.round((payouts - costs - withdrawals) * 100) / 100,
+    optionsProfit: total(d.optx),
+    payoffRemaining: total(d.debts.map(r => ({amt: r.total - paid(r)}))) };
 }
