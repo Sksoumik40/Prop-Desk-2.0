@@ -4,18 +4,39 @@ import { $, e, icon, btn, tool, modal, close, notify, fail } from './ui.js';
 import { mountStory, jump, storyAction } from './story.js';
 let page = 'home',
   cleanup = () => {};
-const pages = { home: 'Overview', accounts: 'Accounts', ledger: 'Ledger', analytics: 'Analytics' };
+const groups = [
+  ['Track', [['home','Dashboard','layout-dashboard'],['accounts','Accounts','layers'],['board','Board','columns-3'],['evals','Evals','target'],['funded','Funded','shield-check'],['live','Live','activity'],['options','Options','chart-candlestick']]],
+  ['Money', [['money','Money Spent','credit-card'],['payouts','Payouts','banknote'],['withdrawals','Withdrawals','wallet'],['vault','Payoff Vault','landmark']]],
+  ['Insights', [['performance','Performance','chart-no-axes-combined'],['coach','Trading Coach','brain'],['market','Market','globe']]]
+];
+const pages = Object.fromEntries(groups.flatMap(([,items]) => items.map(([id,label]) => [id,label])));
+Object.assign(pages,{ledger:'Activity ledger',analytics:'Performance'});
+const mobile = matchMedia('(max-width: 810px)');
+function mobileNav(open = false) {
+  open = Boolean(open && mobile.matches);
+  document.body.classList.toggle('nav-open',open);
+  $('#nav-backdrop').hidden = !open;
+  $('#mobile-menu').setAttribute('aria-expanded',String(open));
+  $('#mobile-menu').setAttribute('aria-label',open?'Close navigation':'Open navigation');
+  $('#mobile-bar').hidden = !mobile.matches;
+  $('#sidebar').inert = mobile.matches && !open;
+}
 function nav() {
-  $('#head').innerHTML =
-    `<button class="logo" data-do="home"><img src="art/crest.svg" alt="">Prop Desk</button><nav id="primary">${Object.entries(
-      pages,
-    )
-      .map(([p, n]) => btn(p, n, '', page === p ? 'current' : ''))
-      .join('')}</nav>
- <div class="commands">${tool('data', 'database', 'Backups and Supabase')}${tool('find', 'search', 'Search desk')}${btn('add', 'Add entry', 'plus', 'gold')}${tool('menu', 'menu', 'Menu')}</div>`;
+  const activePage = page === 'analytics' ? 'performance' : page;
+  const oldScroll = $('#head').scrollTop;
+  $('#head').innerHTML = `<button class="logo" data-do="home"><img src="art/crest.svg" alt="">Prop Desk</button>
+  <nav id="primary" aria-label="Desk sections">${groups.map(([label,items]) => `<div class="nav-group"><div class="nav-label">${label}</div>${items.map(([id,name,symbol]) => btn(id,name,symbol,activePage===id?'current':'')).join('')}</div>`).join('')}</nav>
+  <div class="commands">${btn('add','Add entry','plus','gold')}${btn('ledger','Activity ledger','book-open',page==='ledger'?'current':'')}${btn('find','Search desk','search')}${btn('data','Backups & cloud sync','database')}${btn('privacy','Privacy','lock-keyhole')}</div>`;
+  $('#primary .current')?.setAttribute('aria-current','page');
+  $('#head').scrollTop = oldScroll;
+  const privacy = $('#head [data-do="privacy"]');
+  privacy.hidden = page !== 'home';
+  if (page !== 'home') privacy.style.display = 'none';
 }
 function go(p, options = {}) {
+  if (!Object.hasOwn(pages,p)) return;
   close();
+  mobileNav(false);
   cleanup();
   scrollTo(0, 0);
   page = p;
@@ -55,7 +76,6 @@ $('#editor').onclick = (ev) => {
   if (ev.target === $('#editor') && ev.clientX < ev.target.getBoundingClientRect().left) close();
 };
 history.scrollRestoration = 'manual';
-go('home');
 import { workspace, find, detail, debt, month } from './views.js';
 import { editor, picker, special } from './forms.js';
 import {
@@ -73,9 +93,9 @@ import { prior } from './model.js';
 function refresh() {
   const y = scrollY;
   const options =
-    page === 'ledger'
+    ['ledger','money','payouts','withdrawals','vault','options'].includes(page)
       ? { category: $('#category')?.value, date: $('#onDate')?.value }
-      : page === 'accounts'
+      : ['accounts','evals','funded','live'].includes(page)
         ? { phase: $('#phase')?.value }
         : {};
   go(page, options);
@@ -96,7 +116,7 @@ function handle(a, k, i, b) {
     case 'find':
       return find();
     case 'phase':
-      return go('accounts', { phase: k });
+      return go(({eval:'evals',funded:'funded',live:'live'})[k] || 'accounts', { phase: k });
     case 'goal':
     case 'pay':
       return special(a, k, i, done);
@@ -113,7 +133,7 @@ function handle(a, k, i, b) {
     case 'edit':
       return editor(k, i, undefined, done);
     case 'liabilities':
-      return go('ledger', { category: 'debts' });
+      return go('vault');
     case 'data':
       return center();
     case 'export':
@@ -160,4 +180,9 @@ window.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape' && !$('#editor').open && page !== 'home') go('home');
 });
 
-reconnect();
+$('#mobile-menu').addEventListener('click', () => mobileNav(!document.body.classList.contains('nav-open')));
+$('#nav-backdrop').addEventListener('click', () => mobileNav(false));
+mobile.addEventListener('change', () => mobileNav(false));
+window.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.body.classList.contains('nav-open')) { mobileNav(false); $('#mobile-menu').focus(); } });
+go('home');
+Promise.resolve(reconnect()).catch(fail);
