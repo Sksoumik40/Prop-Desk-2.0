@@ -65,7 +65,7 @@ function accounts(o) {
     finished = passed + db.accts.filter((a) => a.stage === 'failed' && !a.passed).length;
   const firms = [...new Set(db.accts.map((a) => a.firm).filter(Boolean))];
   $('#main').innerHTML =
-    title('Trading book', 'Accounts', btn('new:accts', 'New account', 'plus', 'outline')) +
+    title('Trading book', o.title || 'Accounts', btn('new:accts', 'New account', 'plus', 'outline')) +
     summary([
       ['Active accounts', open.length],
       ['Phase P&L', fmt(total(open.map((a) => ({ amt: risk(a).value }))))],
@@ -161,7 +161,7 @@ export function debt(i) {
 }
 function ledger(o) {
   $('#main').innerHTML =
-    title('Transaction history', 'Ledger', btn('add', 'Log transaction', 'plus', 'outline')) +
+    title('Transaction history', o.title || 'Ledger', btn(o.category && o.category !== 'all' ? 'new:' + o.category : 'add', 'Log transaction', 'plus', 'outline')) +
     `<div class="filters">${search()}${select('category', 'Category', { all: 'All activity', ...Object.fromEntries(keys.filter((k) => k !== 'accts').map((k) => [k, types[k][0]])) }, o.category)}<input type="date" id="onDate" aria-label="Filter day" value="${e(o.date || '')}">${btn('ledger', 'Clear', 'x')}</div><div id="scope"></div><div id="results"></div>`;
   const allRows = entries();
   function draw() {
@@ -186,7 +186,7 @@ function ledger(o) {
   draw();
 }
 function analytics() {
-  const days = [...db.pnl, ...db.journal],
+  const days = db.pnl,
     profits = db.payouts.filter(received),
     income = total(profits),
     spent = total(db.money),
@@ -220,12 +220,16 @@ function analytics() {
     got = total(profits.filter((r) => r.date.startsWith(today.slice(0, 7))));
   const wins = [...daily.values()].filter((v) => v > 0).length;
   $('#main').innerHTML =
-    title('Performance review', 'Analytics', btn('goal', 'Monthly goal', 'goal', 'outline')) +
+    title('Performance review', 'Performance', btn('goal', 'Monthly goal', 'goal', 'outline')) +
     summary([
       ['True net profit', fmt(net)],
       ['Before withdrawals', fmt(income - spent)],
       ['Profitable days', daily.size ? Math.round((100 * wins) / daily.size) + '%' : '—'],
       ['Options · separate', fmt(total(db.optx))],
+      ['Trading days', daily.size],
+      ['Average daily P&L', daily.size ? fmt(total(days)/daily.size) : '—'],
+      ['Best trading day', daily.size ? fmt(Math.max(...daily.values())) : '—'],
+      ['Worst trading day', daily.size ? fmt(Math.min(...daily.values())) : '—'],
     ]) +
     `<div class="analysis"><div><h3>Monthly cash curve</h3><p>Running net after costs and withdrawals. Select a candle to review its month.</p>
  <div class="candles">${data.map(({ m, start, end, low, high }) => `<button data-do="month:${m}" style="--a:${y(low)}%;--b:${y(high) - y(low)}%;--c:${y(Math.min(start, end))}%;--d:${Math.abs(y(end) - y(start))}%;--col:${end >= start ? 'var(--green)' : 'var(--red)'}" title="${m} · ${fmt(end - start)}"><i></i><span>${m ? date(m + '-01').split(' ')[0] : '—'}</span></button>`).join('') || empty()}</div></div>
@@ -241,9 +245,37 @@ export function month(m) {
     `<h3>Cash movement · ${fmt(total(cash(db).filter((x) => x.date.startsWith(m))))}</h3>${rows.map(transaction).join('')}`,
   );
 }
-export function workspace(page, options) {
+// Dedicated routes share the original editors and database schema.
+const phasePages = { evals: 'eval', funded: 'funded', live: 'live' };
+const moneyPages = { money: 'money', payouts: 'payouts', withdrawals: 'personal', vault: 'debts', options: 'optx' };
+const labels = { evals: 'Evaluations', funded: 'Funded accounts', live: 'Live accounts', money: 'Money spent', payouts: 'Payouts', withdrawals: 'Withdrawals', vault: 'Payoff vault', options: 'Options' };
+function board() {
+  $('#main').innerHTML = title('Account lifecycle', 'Board', btn('new:accts', 'New account', 'plus', 'outline')) +
+    `<div class="analysis" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))">${Object.entries(stages).map(([stage,label]) => {
+      const rows = db.accts.filter(a => a.stage === stage);
+      return `<section><h3>${e(label)} · ${rows.length}</h3>${rows.map(a => `<div class="pairline"><span>${identity(a)}</span>${btn('detail:'+db.accts.indexOf(a),'Open','arrow-up-right')}</div><div class="inline">${btn('edit:accts:'+db.accts.indexOf(a),'Edit phase','pencil')}</div>`).join('') || empty('No accounts in this phase.')}</section>`;
+    }).join('')}</div>`;
+}
+function coach() {
+  const daily = new Map();
+  for (const r of db.pnl) daily.set(r.date,(daily.get(r.date)||0)+r.amt);
+  const values = [...daily.values()], wins = values.filter(v=>v>0), losses = values.filter(v=>v<0);
+  const avg = xs => xs.length ? xs.reduce((a,b)=>a+b,0)/xs.length : 0;
+  const open = db.accts.filter(active).filter(a=>a.dd).sort((a,b)=>risk(a).headroom-risk(b).headroom);
+  $('#main').innerHTML = title('Trading discipline','Trading coach',btn('new:journal','Journal entry','plus','outline')) + summary([
+    ['Logged trading days',values.length],['Average winning day',fmt(avg(wins))],['Average losing day',fmt(avg(losses))],['Worst logged day',values.length?fmt(Math.min(...values)):'—']
+  ]) + `<div class="analysis"><section><h3>Pre-session review</h3><p>Define your maximum loss, position size and stop before entering. Avoid increasing risk to recover losses.</p><h3>Account cushions</h3>${open.map(a=>pair(a.name,fmt(risk(a).headroom))).join('')||empty('No active accounts with drawdown limits.')}</section><section><h3>Journal</h3><p>Review your decisions and execution, not just the result. These observations are calculated locally, not generated by an AI service.</p>${entries().filter(x=>x.k==='journal').map(transaction).join('')||empty('No journal entries yet.')}</section></div>`;
+}
+function market() {
+  $('#main').innerHTML = title('Market workspace','Market') + `<div class="analysis"><section><h3>Futures watchlist</h3><p>Open an external chart for current market information. Live quotes are not connected to this desk.</p>${[['NQ','Nasdaq futures'],['GC','Gold futures'],['ES','S&P 500 futures']].map(([sym,name])=>`<div class="pairline"><span>${name}</span><a href="https://www.tradingview.com/symbols/${sym}1!/" target="_blank" rel="noopener noreferrer">${sym} chart ↗</a></div>`).join('')}</section><section><h3>Economic calendar</h3><p>Check scheduled releases before trading.</p><a href="https://www.tradingview.com/economic-calendar/" target="_blank" rel="noopener noreferrer">Open economic calendar ↗</a></section></div>`;
+}
+export function workspace(page, options = {}) {
   $('#main').innerHTML = '';
-  ({ accounts, ledger, analytics })[page](options);
+  if (Object.hasOwn(phasePages,page)) return accounts({...options,phase:phasePages[page],title:labels[page]});
+  if (Object.hasOwn(moneyPages,page)) return ledger({...options,category:moneyPages[page],title:labels[page]});
+  const render = {accounts,ledger,analytics,performance:analytics,board,coach,market}[page];
+  if (render) return render(options);
+  $('#main').innerHTML = title('Workspace','Page unavailable') + empty('Select another section.');
 }
 export function find() {
   modal(
