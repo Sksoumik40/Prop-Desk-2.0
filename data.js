@@ -22,7 +22,10 @@ let candidate = null;
 const local = () => {
   if (demo) throw Error('Open My desk to use this feature.');
 };
-const config = () => JSON.parse(localStorage.getItem('nocturne_connection') || '{}');
+const config = () => {
+  try { return JSON.parse(localStorage.getItem('nocturne_connection') || '{}') || {}; }
+  catch { return {}; }
+};
 export function center() {
   const previous = prior();
   modal(
@@ -249,8 +252,11 @@ export async function reconnect() {
   if (demo) return;
   const remembered = localStorage.getItem('nocturne_resume');
   if (!remembered) return;
-  const saved = JSON.parse(remembered),
-    settings = config();
+  let saved;
+  try { saved = JSON.parse(remembered); }
+  catch { localStorage.removeItem('nocturne_resume'); return; }
+  if (!saved?.id || !saved.base) { localStorage.removeItem('nocturne_resume'); return; }
+  const settings = config();
   if (!settings?.url || !settings.key) return;
   resuming = true;
   try {
@@ -328,7 +334,8 @@ export async function disconnect() {
   clearInterval(watcher);
   clearTimeout(timer);
   if (client) {
-    await client.auth.signOut({ scope: 'local' });
+    const { error } = await client.auth.signOut({ scope: 'local' });
+    if (error) { syncState = 'Sync paused · sign-out failed'; throw error; }
     client = null;
   }
   localStorage.removeItem('nocturne_connection');
