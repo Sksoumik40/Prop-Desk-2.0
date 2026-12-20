@@ -38,8 +38,9 @@ function spark(k, c) {
     [k].slice()
     .sort((x, y) => x.date.localeCompare(y.date))
     .slice(-30);
-  const max = Math.max(...rows.map((x) => Math.abs(x.amt)), 1);
-  const vals = rows.map((x) => ({ value: x.amt / max }));
+  const max = Math.max(...rows.map((x) => Math.abs(Number(x.amt ?? x.pnl ?? 0))), 1);
+  const vals = rows.map((x) => ({ value: Number(x.amt ?? x.pnl ?? 0) / max }));
+  if (hidden) return `<svg class="spark" viewBox="0 0 160 42" aria-hidden="true"><path d="M0 21H160" stroke="${c}" stroke-dasharray="3 6" opacity=".4"/></svg>`;
   if (vals.length < 2) vals.unshift({ value: 0 }, { value: 0 });
   const path = coords(vals, 160, 42, 4)
     .map((p) => p.join(','))
@@ -64,29 +65,34 @@ function overview() {
  </div>
  <div class="figures">${metrics.map(([k, name, c, i]) => `<button data-do="metric:${k}" style="--c:${c}"><span>${icon(i, 17)} ${name}</span><b>${money(total(streams()[k]))}</b>${spark(k, c)}</button>`).join('')}</div>`;
 }
+// Decorative, sculptural candles: not a representation of market prices.
 const candles = [
-  [3, 6, 75, 31],
-  [2, 15, 70, 37],
-  [1, 25, 68, 47],
-  [4, 36, 59, 54],
-  [3, 47, 53, 59],
-  [0, 59, 46, 76],
-  [1, 71, 40, 59],
-  [4, 82, 32, 56],
-  [2, 92, 22, 43],
+  [7, 77, 38, 0], [17, 66, 54, 1], [28, 72, 45, 0],
+  [39, 53, 68, 0], [50, 61, 50, 1], [61, 40, 82, 0],
+  [72, 47, 60, 1], [83, 28, 72, 0], [94, 19, 48, 0],
 ];
 function sculpture() {
-  return candles
-    .map(
-      ([file, x, y, h], i) =>
-        `<div class="barObject" style="left:${x}%;top:${y}%;height:${h}%;--delay:${i * 65}ms"><img src="art/bar${file}.webp" alt="" draggable="false">${[3, 5, 7].includes(i) ? '<i></i>' : ''}</div>`,
-    )
-    .join('');
+  return candles.map(([x,y,h,bear],i) => {
+    const id = `metal${i}`;
+    const palette = bear ? ['#332a20','#d0a76c','#69513a','#f4d9a2'] : ['#092c25','#75bfa1','#174d3e','#d3e9cc'];
+    const top = 38 + (i % 3) * 9, bottom = 151 - (i % 2) * 13;
+    return `<div class="barObject" style="left:${x}%;top:${y}%;height:${h}%;aspect-ratio:48/200;--delay:${i*65}ms">
+      <svg viewBox="0 0 48 200" width="100%" height="100%" style="overflow:visible;filter:drop-shadow(7px 14px 12px #0009)" aria-hidden="true">
+        <defs><linearGradient id="${id}"><stop stop-color="${palette[0]}"/><stop offset=".18" stop-color="${palette[1]}"/><stop offset=".36" stop-color="${palette[2]}"/><stop offset=".79" stop-color="${palette[0]}"/><stop offset="1" stop-color="${palette[1]}"/></linearGradient></defs>
+        <path d="M24 5V195" stroke="${palette[1]}" stroke-width="1.4"/>
+        <path d="M24 5V${top} M24 ${bottom}V195" stroke="${palette[3]}" stroke-width=".45"/>
+        <rect x="8" y="${top}" width="32" height="${bottom-top}" rx="2" fill="url(#${id})" stroke="${palette[1]}" stroke-width=".65"/>
+        <path d="M8 ${top+5}L14 ${top}H40L34 ${top+5}Z" fill="${palette[3]}" opacity=".75"/>
+        <path d="M12 ${top+7}V${bottom-5}" stroke="${palette[3]}" opacity=".65" stroke-width=".8"/>
+        <path d="M34 ${top+5}V${bottom-4}" stroke="${palette[0]}" opacity=".9" stroke-width="2"/>
+        <path d="M9 ${bottom-2}H39" stroke="${palette[1]}" opacity=".7"/>
+      </svg>${[3,5,7].includes(i)?'<i></i>':''}</div>`;
+  }).join('');
 }
 function chart() {
   let points = series(streams()[metric], range),
     xy = coords(points, 1000, 300, 15),
-    path = xy.map((p) => p.join(',')).join(' ');
+    path = xy.map((p) => hidden ? `${p[0]},150` : p.join(',')).join(' ');
   const change = points.at(-1).value - points[0].value;
   return `<div class="chartIntro"><div><div class="kicker"><i></i>Performance</div>
  <h2>${money(points.at(-1).value)}</h2>
@@ -115,7 +121,7 @@ function bindChart() {
     const p = pts[index],
       cursor = $('#cursor');
     cursor.style.left = xy[index][0] / 10 + '%';
-    cursor.style.setProperty('--y', xy[index][1] / 3 + '%');
+    cursor.style.setProperty('--y', (hidden ? 150 : xy[index][1]) / 3 + '%');
     cursor.classList.toggle('flip', index > pts.length / 2);
     cursor.querySelector('output').textContent = date(p.date, true) + ' · ' + money(p.value);
     return p.date;
@@ -124,6 +130,7 @@ function bindChart() {
   curve.onclick = (ev) => window.dispatchEvent(new CustomEvent('datepicked', { detail: track(ev) }));
 }
 function changeMetric(k) {
+  if (!Object.hasOwn(names, k)) return;
   metric = k;
   $('#performance').innerHTML = chart();
   bindChart();
@@ -156,12 +163,13 @@ function flow() {
  ]
    .map(
      ([name, v, k]) =>
-       `<button data-do="metric:${k}"><span>${name}</span><b>${money(v)}</b><div><i style="width:${(Math.abs(v) / max) * 100}%;--color:${v < 0 ? '#c38774' : k === 'net' ? mint : gold}"></i></div></button>`,
+       `<button data-do="metric:${k}"><span>${name}</span><b>${money(v)}</b><div><i style="width:${hidden ? 0 : (Math.abs(v) / max) * 100}%;--color:${v < 0 ? '#c38774' : k === 'net' ? mint : gold}"></i></div></button>`,
    )
    .join('')}</div>`;
 }
 
 export function jump(i, instant = false) {
+  i = Math.max(0, Math.min(3, Number(i) || 0));
   const y = (i * ($('#story').offsetHeight - $('#stage').offsetHeight)) / 3;
   scrollTo({ top: y, behavior: instant || muted() ? 'instant' : 'smooth' });
 }
@@ -216,10 +224,11 @@ export function mountStory() {
   window.addEventListener('resize', size);
   function draw() {
     frame = 0;
-    const t = Math.min(3, (3 * scrollY) / Math.max(1, story.offsetHeight - stage.offsetHeight)),
+    const t = 3 * sat(scrollY / Math.max(1, story.offsetHeight - stage.offsetHeight)),
       here = Math.round(t),
       reduce = muted();
     if (!reduce) morph(threads, t);
+    else threads.getContext('2d').clearRect(0,0,threads.width,threads.height);
     const zoom = reduce ? 0 : sat(t / 0.83),
       amount = 1 + zoom * zoom * (3.2 + zoom ** 4 * 30);
     if (here !== previous) {
@@ -260,7 +269,7 @@ export function mountStory() {
     if (!frame) frame = requestAnimationFrame(draw);
     clearTimeout(settle);
     settle = setTimeout(() => {
-      const t = (scrollY * 3) / (story.offsetHeight - stage.offsetHeight);
+      const t = 3 * sat(scrollY / Math.max(1, story.offsetHeight - stage.offsetHeight));
       if (Math.abs(t - Math.round(t)) > 0.235 && !document.querySelector('dialog[open]')) jump(Math.round(t));
     }, 650);
   }
@@ -280,5 +289,6 @@ export function mountStory() {
     window.removeEventListener('scroll', schedule);
     window.removeEventListener('resize', schedule);
     window.removeEventListener('resize', size);
+    stage.removeEventListener('pointermove', follow);
   };
 }
