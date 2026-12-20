@@ -1,0 +1,429 @@
+import { db, fmt, total, cash, received, paid, active, day, demo, kinds } from './model.js';
+import { e, btn } from './ui.js';
+const sum = (r) => r.amt ?? r.pnl ?? 0;
+function group(rows, field = 'date', value = sum) {
+  const m = new Map();
+  for (const row of rows) {
+    const name = typeof field === 'function' ? field(row) : row[field];
+    m.set(name, Math.round(((m.get(name) || 0) + value(row)) * 100) / 100);
+  }
+  return [...m];
+}
+const daily = (rows) => group(rows).sort(([a], [b]) => a.localeCompare(b));
+const rangeMap = new Map(),
+  positions = new Map();
+let masked = false,
+  metric = 'Cash curve';
+const money = (v) => (masked ? '••••' : fmt(v));
+function period(key, rows) {
+  const dates = rows
+    .map((r) => r.date)
+    .filter(Boolean)
+    .sort();
+  const [from, to] = rangeMap.get(key) || [];
+  const clamp = (d) => (d < dates[0] ? dates[0] : d > dates.at(-1) ? dates.at(-1) : d);
+  const a = clamp(from || dates[0]),
+    b = clamp(to || dates.at(-1));
+  const controls = dates.length
+    ? `<div class="period" data-key="${key}"><input aria-label="Start date" type="date" value="${e(a)}"> – <input aria-label="End date" type="date" value="${e(b)}"><button data-reset title="All dates">↺</button></div>`
+    : '';
+  return [rows.filter((r) => r.date >= a && r.date <= b), controls];
+}
+function plot(rows, small = false) {
+  const series = daily(rows);
+  if (!series.length) return '<span class="quiet">No entries in range</span>';
+  let v = 0;
+  const vals = series.map(([, x]) => (v += x));
+  const lo = Math.min(0, ...vals),
+    hi = Math.max(0, ...vals),
+    peak = Math.max(1, ...series.map(([, x]) => Math.abs(x)));
+  const points = vals.map((n, i) => [
+    10 + (580 * (i + 1)) / vals.length,
+    12 + (202 * (hi - n)) / (hi - lo || 1),
+  ]);
+  const line = [[10, 12 + (202 * hi) / (hi - lo || 1)], ...points].join(' ');
+  return `<svg class="trend" viewBox="0 0 600 285" preserveAspectRatio="none" role="img" aria-label="Cumulative results"><polyline points="${line}" fill="none" stroke="currentColor" stroke-width="${small ? 1.6 : 2.4}" vector-effect="non-scaling-stroke"/>${points
+    .map(([x, y], i) => {
+      const [date, n] = series[i],
+        h = (Math.abs(n) / peak) * 48;
+      return `<g><title>${e(date)} · ${money(n)} · Running ${money(vals[i])}</title>${small ? '' : `<rect x="${x - Math.min(5.5, 150 / vals.length)}" y="${278 - h}" width="${Math.min(11, 300 / vals.length)}" height="${h}" fill="${n < 0 ? '#ce8888' : 'currentColor'}" opacity=".34"/>`}<circle cx="${x}" cy="${y}" r="${i === vals.length - 1 ? 5 : 2}" fill="currentColor"/></g>`;
+    })
+    .join('')}</svg>`;
+}
+function calendar(rows, key) {
+  const map = new Map(daily(rows)),
+    months = [...map.keys()].map((d) => d.slice(0, 7));
+  let month = rangeMap.get('month' + key) || months.at(-1) || day().slice(0, 7);
+  if (month < months[0] || month > months.at(-1)) month = months.at(-1);
+  const [y, m] = month.split('-').map(Number);
+  return `<div class="fc"><input aria-label="Calendar month" type="month" data-month="${key}" value="${e(month)}"><div>${[...'MTWTFSS'].map((s) => '<span>' + s + '</span>').join('')}${Array.from(
+    { length: new Date(y, m, 0).getDate() },
+    (_, i) => {
+      const d = month + '-' + String(i + 1).padStart(2, '0'),
+        v = map.get(d);
+      return `<button data-date="${e(d)}" style="${i ? '' : 'grid-column:' + (((new Date(y, m - 1, 1).getDay() + 6) % 7) + 1)}" class="${v == null ? '' : v < 0 ? 'down' : 'up'}">${i + 1}<small>${v == null ? '' : money(v)}</small></button>`;
+    },
+  ).join('')}</div></div>`;
+}
+function sheets(page) {
+  const a = db.accts,
+    p = db.payouts.filter(received),
+    m = db.money,
+    w = db.personal,
+    o = db.optx,
+    l = db.pnl,
+    c = cash(db),
+    profit = cash({ ...db, personal: [] });
+  const list = [];
+  function add(title, content, tag = '') {
+    list.push({ title, content, tag });
+  }
+  const big = (s, v, h = '') =>
+    `<div class="big"><small>${e(s)}</small><strong>${e(v)}</strong><span>${e(h)}</span></div>`;
+  const split = (x, y) => '<div class="fsplit">' + x + '<div class="focus">' + y + '</div></div>';
+  function bars(title, sub, value, rows, format = money, range = '') {
+    const max = Math.max(1, ...rows.map((r) => Math.abs(r[1])));
+    add(
+      title,
+      split(
+        big(sub, value),
+        range +
+          '<div class="ranks">' +
+          (rows
+            .map(
+              ([name, v]) =>
+                `<div><span>${e(name)}</span><b>${e(format(v))}</b><i style="width:${(100 * Math.abs(v)) / max}%;background:${v < 0 ? '#c58d8d' : 'currentColor'}"></i></div>`,
+            )
+            .join('') || 'No records yet') +
+          '</div>',
+      ),
+    );
+  }
+  function trend(title, sub, data, cal = false) {
+    const key = page + title,
+      [r, controls] = period(key, data);
+    const graph = controls + plot(r) + '<small>Cumulative · Daily amounts below</small>';
+    add(
+      title,
+      cal
+        ? '<div class="duo"><div class="focus">' +
+            big(sub, money(total(r))) +
+            graph +
+            '</div>' +
+            calendar(r, key) +
+            '</div>'
+        : split(big(sub, money(total(r))), graph),
+    );
+  }
+  function breakdown(title, data, field, sub = 'Total') {
+    const [r, controls] = period(page + list.length, data);
+    bars(title, sub, money(total(r)), group(r, field), money, controls);
+  }
+  const counts = (title, rows) =>
+    bars(
+      title,
+      'Accounts',
+      rows.length,
+      group(rows, 'firm', () => 1),
+      String,
+    );
+  const recent = (title, rows) => breakdown(title, rows, 'date', 'Daily total · range');
+  if (page === 'home') {
+    const [r, ctrl] = period('cash', c);
+    const cards = [
+      ['Payouts', p],
+      ['Trading costs', m],
+      ['Withdrawals', w],
+      ['Options P&L', o],
+    ]
+      .map(([name, data], i) => {
+        const [part, controls] = period('mini' + i, data);
+        return `<div><button data-do="${['payouts', 'money', 'withdrawals', 'options'][i]}">${name}</button>${controls}<strong>${money(total(part))}</strong>${plot(part, true)}</div>`;
+      })
+      .join('');
+    add(
+      'The Portfolio',
+      split(
+        big(
+          'True net profit',
+          money(total(r)),
+          money(total(c.filter((x) => x.date >= day(-29) && x.date <= day()))) + '   /   last 30 days',
+        ),
+        ctrl + plot(r),
+      ) +
+        '<div class="mini">' +
+        cards +
+        '</div>',
+      'cover',
+    );
+    const streams = {
+      'Cash curve': c,
+      'Trading P&L': [...l, ...db.journal],
+      'Options P&L': o,
+      Payouts: p,
+      'Trading costs': m,
+      Withdrawals: w,
+    };
+    trend(metric, metric === 'Cash curve' ? 'After withdrawals' : metric, streams[metric], true);
+    list.at(-1).content = list.at(-1).content.replace(
+      '<div class="focus">',
+      '<div class="focus"><select aria-label="Calendar data" id="stream">' +
+        Object.keys(streams)
+          .map((key) => '<option ' + (key === metric ? 'selected' : '') + '>' + key + '</option>')
+          .join('') +
+        '</select>',
+    );
+    bars(
+      'Account mix',
+      'All accounts',
+      a.length,
+      ['eval', 'funded', 'live', 'failed'].map((s, i) => [
+        ['Evaluations', 'Funded', 'Live', 'Closed'][i],
+        a.filter((x) => x.stage === s).length,
+      ]),
+      String,
+    );
+    bars('Cash flow', 'Retained cash', money(total(c)), [
+      ['Received', total(p)],
+      ['Trading costs', -total(m)],
+      ['Withdrawals', -total(w)],
+    ]);
+    breakdown('Monthly cash flow', c, (x) => x.date.slice(0, 7));
+  } else if (page === 'accounts') {
+    counts('All accounts', a);
+    counts('Active accounts', a.filter(active));
+    counts(
+      'Passed evaluations',
+      a.filter((x) => x.passed),
+    );
+  } else if (['evals', 'live', 'funded'].includes(page)) {
+    const stage = page === 'evals' ? 'eval' : page,
+      rows = a.filter((x) => x.stage === stage),
+      entries = l.filter((x) => x.phase === stage);
+    counts({ eval: 'Evaluations', live: 'Live accounts', funded: 'Funded accounts' }[stage], rows);
+    if (rows.length) {
+      const [part, controls] = period(page + 'progress', entries);
+      bars(
+        'Account progress',
+        'Active accounts · P&L',
+        rows.length,
+        rows.map((x) => [x.name, total(part.filter((r) => r.acct === x.id))]),
+        money,
+        controls,
+      );
+    }
+    trend('Trading history', stage + ' P&L', entries);
+  } else if (page === 'options') {
+    trend('Options P&L', 'Separate from cash', o);
+    breakdown('Instrument results', o, 'sym');
+    recent('Daily results', o);
+  } else if (page === 'money') {
+    trend('Trading costs', 'Expenses', m);
+    breakdown('Spending by firm', m, 'firm');
+    breakdown('Purchases & resets', m, (x) => kinds[x.kind] || x.kind);
+  } else if (page === 'payouts' || page === 'withdrawals') {
+    const payout = page === 'payouts',
+      rows = payout ? p : w;
+    trend(payout ? 'Payouts received' : 'Withdrawals', payout ? 'Received' : 'Personal', rows);
+    breakdown(payout ? 'Monthly payouts' : 'Monthly withdrawals', rows, (x) => x.date.slice(0, 7));
+    if (payout) breakdown('Payouts by firm', p, 'firm');
+    recent('Transaction history', rows);
+  } else if (page === 'vault') {
+    const d = db.debts;
+    bars(
+      'Payoff Vault',
+      'Remaining balance',
+      money(total(d.map((x) => ({ amt: x.total - paid(x) })))),
+      d.flatMap((x) => [
+        [x.name + ' · Original', x.total],
+        [x.name + ' · Paid', paid(x)],
+      ]),
+    );
+    trend(
+      'Payment history',
+      'Payments & adjustments',
+      d.flatMap((x) => x.log || []),
+    );
+  } else if (page === 'performance' || page === 'analytics') {
+    trend('Prop profit', 'Before withdrawals', profit);
+    breakdown('Results by phase', l, 'phase');
+    trend('Trading calendar', 'Logged trading P&L', l, true);
+    breakdown('Net by firm', profit, 'firm');
+  } else if (page === 'coach') {
+    const [logged, controls] = period('sessions', l),
+      days = daily(logged);
+    bars(
+      'Session review',
+      'Logged trading days',
+      days.length,
+      [
+        ['Positive', days.filter((x) => x[1] > 0).length],
+        ['Negative', days.filter((x) => x[1] < 0).length],
+        ['Flat', days.filter((x) => !x[1]).length],
+      ],
+      String,
+      controls,
+    );
+    recent('Options review', o);
+  }
+  return list;
+}
+export function mount(page, label) {
+  const main = document.querySelector('#main');
+  document.body.classList.add('reading');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let cards,
+    panels,
+    deck,
+    step,
+    index = positions.get(page) || 0,
+    frame,
+    points,
+    scrolling;
+  function render() {
+    stop();
+    cards = sheets(page);
+    index = Math.min(index, cards.length - 1);
+    main.innerHTML = `<div id="book"><div id="deck"><header><span>${demo ? 'DEMO · ' : ''}${e(label)}</span>${page === 'home' ? btn('data', 'Data & backups', 'database') : btn('manage', 'Open workspace', 'arrow-up-right')}</header>
+ ${cards.map(({ title, content, tag }) => `<section class="leaf ${tag}"><h2>${title}</h2>${content}</section>`).join('')}
+ <svg class="bridge" viewBox="0 0 1000 500" preserveAspectRatio="none"><polyline stroke="currentColor" stroke-width="2" fill="none"/></svg>
+ <footer><div>${cards.map((x, i) => `<button data-jump="${i}" aria-label="${x.title}"></button>`).join('')}</div><button id="explore"></button><span></span></footer></div></div>`;
+    deck = main.querySelector('#deck');
+    panels = [...deck.querySelectorAll('.leaf')];
+    measure();
+    scrollTo({ top: index * step, behavior: 'instant' });
+    draw();
+  }
+  function measure() {
+    step = innerHeight;
+    main.firstChild.style.height = step * cards.length + 'px';
+    points = panels.map((el) => {
+      const old = el.style.transform;
+      el.style.transform = 'none';
+      const f = el.querySelector('.focus polyline,.focus .ranks i,.focus'),
+        r = f.getBoundingClientRect(),
+        d = deck.getBoundingClientRect();
+      const x = (r.left - d.left + r.width / 2) / d.width,
+        y = (r.top - d.top + r.height / 2) / d.height;
+      el.style.transform = old;
+      el.style.transformOrigin = x * 100 + '% ' + y * 100 + '%';
+      let raw = f.points ? [...f.points].map((p) => p.y) : [140, 140];
+      return { x, y, raw };
+    });
+  }
+  const sat = (x) => Math.max(0, Math.min(1, x)),
+    ease = (x) => x * x * (3 - 2 * x);
+  function draw() {
+    frame = 0;
+    let pos = sat(scrollY / (step * (cards.length - 1))) * (cards.length - 1);
+    let n = Math.floor(pos),
+      q = ease(pos - n),
+      depth = Math.sin(Math.PI * q) ** 2;
+    index = Math.round(pos);
+    positions.set(page, index);
+    document.body.style.setProperty('--gem', 0.14 * (1 - depth));
+    panels.forEach((el, j) => {
+      const dist = Math.abs(n + q - j),
+        alpha = 1 - ease(sat((dist - 0.16) / 0.43));
+      el.inert = j !== index;
+      el.style.visibility = alpha ? 'visible' : 'hidden';
+      el.style.opacity = alpha;
+      if (!alpha || reduced.matches) return;
+      const { x, y } = points[j];
+      el.style.transform =
+        'translate(' +
+        (0.5 - x) * depth * 100 +
+        '%,' +
+        (0.5 - y) * depth * 100 +
+        '%) scale(' +
+        (1 + depth * 1.85) +
+        ')';
+    });
+    const bridge = deck.querySelector('.bridge');
+    bridge.style.opacity = reduced.matches ? 0 : depth ** 2;
+    if (depth > 0.01 && !reduced.matches) {
+      const sample = (raw, f) => {
+        let v = f * (raw.length - 1),
+          k = Math.floor(v);
+        return raw[k] + ((raw[k + 1] ?? raw[k]) - raw[k]) * (v - k);
+      };
+      bridge.firstChild.setAttribute(
+        'points',
+        Array.from({ length: 101 }, (_, j) => {
+          const f = j / 100,
+            y = sample(points[n].raw, f) * (1 - q) + sample(points[n + 1].raw, f) * q;
+          return [j * 12 - 100, 250 + (y - 110) * 1.35 + 58 * Math.sin(f * 8 - q * 6)];
+        }).join(' '),
+      );
+    }
+    deck.querySelectorAll('[data-jump]').forEach((b, k) => b.classList.toggle('here', index === k));
+    const end = index === cards.length - 1;
+    deck.querySelector('#explore').textContent = end ? '↑ Back to start' : '↓ Scroll to explore';
+    deck.querySelector('footer span').textContent = '0' + (index + 1) + '  /  0' + cards.length;
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+  function stop() {
+    cancelAnimationFrame(scrolling);
+  }
+  function jump(i) {
+    stop();
+    const start = performance.now(),
+      y = scrollY;
+    function tick(now) {
+      let f = reduced.matches ? 1 : sat((now - start) / 1150);
+      scrollTo({ top: y + (i * step - y) * ease(f), behavior: 'instant' });
+      if (f < 1) scrolling = requestAnimationFrame(tick);
+    }
+    scrolling = requestAnimationFrame(tick);
+  }
+  function click(ev) {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    if (b.matches('[data-jump]')) jump(+b.dataset.jump);
+    if (b.id === 'explore') jump((index + 1) % cards.length);
+    if (b.hasAttribute('data-reset')) {
+      rangeMap.delete(b.parentNode.dataset.key);
+      render();
+    }
+    if (b.dataset.date) window.dispatchEvent(new CustomEvent('datepicked', { detail: b.dataset.date }));
+    if (b.dataset.do === 'privacy') {
+      masked = !masked;
+      render();
+    }
+  }
+  function change(ev) {
+    const t = ev.target;
+    if (t.id === 'stream') metric = t.value;
+    else if (t.dataset.month) rangeMap.set('month' + t.dataset.month, t.value);
+    else if (t.closest('.period')) {
+      const [a, b] = t.parentNode.querySelectorAll('input');
+      if (a.value && b.value && a.value > b.value) (t === a ? b : a).value = t.value;
+      rangeMap.set(t.parentNode.dataset.key, [a.value, b.value]);
+    } else return;
+    render();
+  }
+  render();
+  const observer = new ResizeObserver(() => {
+    measure();
+    schedule();
+  });
+  observer.observe(deck);
+  const listeners = [
+    [window, 'scroll', schedule],
+    [window, 'wheel', stop],
+    [window, 'touchstart', stop],
+    [main, 'change', change],
+    [document, 'click', click],
+  ];
+  for (const [o, k, f] of listeners) o.addEventListener(k, f, { passive: true });
+  return () => {
+    stop();
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+    document.body.classList.remove('reading');
+    document.body.style.removeProperty('--gem');
+    for (const [o, k, f] of listeners) o.removeEventListener(k, f);
+  };
+}
