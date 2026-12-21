@@ -1,0 +1,119 @@
+body[data-page='board'] #main {
+  max-width: none;
+  padding-inline: 3.2%;
+}
+.compact {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(12px, 1.6vw, 32px);
+}
+.compact section {
+  min-height: 245px;
+  padding: clamp(13px, 1.5vw, 30px);
+}
+.compact article {
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 17px 0;
+}
+.compact article > button:first-child {
+  flex: 1;
+}
+.boardFacts,
+.scaleNote {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  font:
+    12px 'IBM Plex Sans',
+    Arial;
+  color: #c5bfb6;
+  gap: 8px;
+}
+.boardFacts button {
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 25px;
+  padding: 4px 12px;
+}
+.boardHelp {
+  margin: 0 0 20px;
+  color: var(--dim);
+}
+.compact [draggable='true'] {
+  cursor: grab;
+}
+.compact .drop {
+  outline: 1px solid #a3d9bf;
+  background: #a3d9bf18;
+}
+body .seal {
+  display: inline-flex;
+  vertical-align: middle;
+  justify-content: center;
+  align-items: center;
+  flex: 0 0 33px;
+  width: 33px;
+  height: 33px;
+  border-radius: 50%;
+  color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 10%, #151516);
+  border: 1px solid color-mix(in srgb, var(--tint) 35%, transparent);
+  font: 600 10px/1 Arial;
+  letter-spacing: -0.025em;
+  margin: 0 6px 0 0;
+}
+body .seal[title^='MyFundedFut'] {
+  font-size: 9px;
+}
+.firmTag:not(:empty) {
+  padding: 10px 0;
+}
+body input:is([type='date'], [type='month']),
+body #deck .period input,
+body #deck .fc input,
+body #deck .fc button,
+body #deck .fc small,
+body #choice button,
+body #choice b,
+body .when,
+body .fc span {
+  font-family: 'IBM Plex Sans', Arial, sans-serif !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.fc button {
+  container-type: inline-size;
+}
+body #deck .fc small {
+  font-size: clamp(8px, 17cqw, 14px);
+}
+body .period input {
+  font-size: 13px;
+}
+body .mini .period input {
+  font-size: clamp(10px, 0.89cqw, 14px);
+}
+.cover .focus .trend {
+  background: repeating-linear-gradient(0deg, transparent 0 24.5%, #f3ebdd12 24.6% 25%);
+  border-bottom: 1px solid var(--edge);
+}
+@media (max-width: 1000px) {
+  .compact {
+    grid-template-columns: 1fr;
+  }
+  .compact section {
+    min-height: auto;
+  }
+  .scaleNote {
+    font-size: 10px;
+  }
+}
+@media (max-width: 500px) {
+  body .mini .period input {
+    font-size: 9px;
+  }
+  .duo .scaleNote {
+    display: none;
+  }
+}

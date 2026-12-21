@@ -269,13 +269,13 @@ export function risk(a) {
   const phase = db.pnl.filter(
     (x) =>
       String(x.acct) === String(a.id) &&
-      x.phase === a.stage &&
+      x.phase === a.stage && !(Array.isArray(a.previousPhaseEntries)&&a.previousPhaseEntries.includes(x.id)) &&
       (a.stage !== 'eval' || !a.s2 || x.date >= a.s2),
   );
   const dd = Math.abs(a.dd || 0),
     cap = { static: null, eod0: 0, eod100: 100, eodfree: Infinity };
   const auto =
-    (a.type === 'LucidMaxx' && a.stage !== 'eval') || /^Miami/.test(a.type)
+    (a.stage==='eval' && (/^FTMO Futures$/i.test(a.firm)|| (a.firm==='MyFundedFutures'&&a.type==='Rapid EOD'))) ? 'eod0' : (a.type === 'LucidMaxx' && a.stage !== 'eval') || /^Miami/.test(a.type)
       ? 'static'
       : ['Topstep', 'Alpha Futures'].includes(a.firm)
         ? 'eod0'
@@ -298,4 +298,8 @@ export function financialSummary(d = db) {
     retainedCash: Math.round((payouts - costs - withdrawals) * 100) / 100,
     optionsProfit: total(d.optx),
     payoffRemaining: total(d.debts.map(r => ({amt: r.total - paid(r)}))) };
+}
+
+export function combined(){
+ return [...db.pnl.filter(x=>['funded','live'].includes(x.phase)),...db.optx.map(x=>({...x,phase:'options'}))]
 }

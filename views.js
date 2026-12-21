@@ -1,5 +1,7 @@
+import { badge, rules } from './firms.js';
 import {
   db,
+  combined,
   types,
   keys,
   active,
@@ -15,7 +17,7 @@ import {
   series,
   risk,
   paid,
-} from './model.js?v=2';
+} from './model.js?v=3';
 import { $, all, icon, btn, e, date, tool, modal } from './ui.js';
 export const flows = keys.filter((k) => k !== 'journal' && k !== 'accts' && k !== 'debts');
 export const account = (r) => db.accts.find((x) => String(x.id) === String(r.acct));
@@ -48,7 +50,7 @@ export const recordName = (k, r) =>
   account(r)?.name || r.sym || (r.acct ? 'Missing account link' : r.firm) || detailName(k, r) || types[k][0];
 export const entries = () => flows.flatMap((k) => db[k].map((r, i) => ({ k, r, i }))).sort(bydate);
 function identity(a) {
-  return `<span class="monogram">${e((a.firm || a.name || 'PD').slice(0, 2).toUpperCase())}</span><span class="pair"><b>${e(a.name)}</b><small>${e([a.firm, a.type, a.size].filter(Boolean).join(' · '))}</small></span>`;
+  return `${badge(a.firm)}<span class="pair"><b>${e(a.name)}</b><small>${e([a.firm, a.type, a.size].filter(Boolean).join(' · '))}</small></span>`;
 }
 function accountRow(a) {
   const R = risk(a),
@@ -68,7 +70,10 @@ function accounts(o) {
     title('Trading book', o.title || 'Accounts', btn('new:accts', 'New account', 'plus', 'outline')) +
     summary([
       ['Active accounts', open.length],
-      ['Phase P&L', fmt(total(open.map((a) => ({ amt: risk(a).value }))))],
+      [
+        'Funded & live P&L',
+        fmt(total(open.filter((a) => a.stage !== 'eval').map((a) => ({ amt: risk(a).value })))),
+      ],
       ['Ever passed', passed],
       ['Pass rate', finished ? Math.round((100 * passed) / finished) + '%' : '—'],
     ]) +
@@ -104,7 +109,7 @@ export function detail(i) {
   const costs = related.filter(({ k }) => k === 'money').map((x) => x.r);
   modal(
     a.name,
-    `<p>${e([a.firm, a.type, a.size, phaseName(a)].join(' · '))}</p>
+    `${rules(a)}<p>${badge(a.firm)}${e([a.firm, a.type, a.size, phaseName(a)].join(' · '))}</p>
  ${summary([
    ['Received', fmt(total(profits))],
    ['Costs', fmt(total(costs))],
@@ -135,7 +140,7 @@ export const pair = (l, v) => `<div class="pairline"><span>${e(l)}</span><b>${e(
 function transaction({ k, r, i }) {
   const n = (r.amt ?? r.pnl) * (k === 'money' || k === 'personal' ? -1 : 1);
   return `<button class="row txn" data-do="edit:${k}:${i}">
- <span class="who">${icon(types[k][1], 19)}<span class="pair"><b>${e(recordName(k, r))}</b><small>${e(types[k][0])} · ${e(detailName(k, r))}</small></span></span>
+ <span class="who">${badge(account(r)?.firm || r.firm) || icon(types[k][1], 19)}<span class="pair"><b>${e(recordName(k, r))}</b><small>${e(types[k][0])} · ${e(detailName(k, r))}</small></span></span>
  <span class="description">${e(r.note || r.firm || '')}</span>
  <span class="when">${date(r.date, true)}</span><b class="amount ${k === 'payouts' && !received(r) ? 'pending' : tone(n)}">${fmt(n)}</b>${icon('pencil', 15)}</button>`;
 }
@@ -188,7 +193,7 @@ function ledger(o) {
     );
     $('#onDate').hidden = $('#query').parentNode.hidden = cat === 'debts';
     $('#scope').innerHTML =
-      `<span>${cat === 'debts' ? db.debts.length : matched.length} entries ${cat !== 'all' && cat !== 'debts' ? ' · ' + fmt(total(matched.filter(({ k, r }) => k !== 'payouts' || received(r)).map((x) => x.r))) + (cat === 'payouts' ? ' received' : '') : ''}</span>${cat === 'all' ? btn('liabilities', 'Payoff balances', 'landmark') : btn('new:' + cat, 'Add entry', 'plus')}`;
+      `<span>${cat === 'debts' ? db.debts.length : matched.length} entries ${cat !== 'all' && cat !== 'debts' ? ' · ' + fmt(total(matched.filter(({ k, r }) => (k !== 'payouts' || received(r)) && (k !== 'pnl' || ['funded', 'live'].includes(r.phase))).map((x) => x.r))) + (cat === 'pnl' ? ' funded & live' : cat === 'payouts' ? ' received' : '') : ''}</span>${cat === 'all' ? btn('liabilities', 'Payoff balances', 'landmark') : btn('new:' + cat, 'Add entry', 'plus')}`;
     $('#results').innerHTML = cat === 'debts' ? debts() : matched.map(transaction).join('') || empty();
   }
   $('.filters').oninput = draw;
@@ -204,7 +209,7 @@ function analytics({ startDate, endDate } = {}) {
     ? `<div class="period" id="monthlyWindow"><input aria-label="Candle start" type="date" value="${e(start)}"><input aria-label="Candle end" type="date" value="${e(end)}"><button title="All dates">↺</button></div>`
     : '';
 
-  const days = db.pnl,
+  const days = combined(),
     profits = db.payouts.filter(received),
     income = total(profits),
     spent = total(db.money),
@@ -252,7 +257,7 @@ function analytics({ startDate, endDate } = {}) {
     `<div class="analysis"><div><h3>Monthly cash curve</h3><p>Running net after costs and withdrawals. Select a candle to review its month.</p>
  ${controls}<div class="candles">${data.map(({ m, start, end, low, high }) => `<button data-do="month:${m}" style="--a:${y(low)}%;--b:${y(high) - y(low)}%;--c:${y(Math.min(start, end))}%;--d:${Math.abs(y(end) - y(start))}%;--col:${end >= start ? 'var(--green)' : 'var(--red)'}" title="${m} · ${fmt(end - start)}"><i></i><span>${m ? date(m + '-01').split(' ')[0] : '—'}</span></button>`).join('') || empty()}</div></div>
  <div><h3>Monthly goal</h3><div class="goalNumber">${goal ? Math.round((got / goal) * 100) + '%' : '—'}</div><p>${fmt(got)} received ${goal ? 'of ' + fmt(goal) : 'this month'}</p><meter value="${got}" max="${goal || 1}"></meter>${pair('Pending payouts', fmt(total(db.payouts.filter((x) => !received(x))))) + pair('Total payoff balance', fmt(db.debts.filter((x) => x.cardBalance).reduce((n, r) => n + r.total - paid(r), 0)))}</div></div>
- <h3>Net return by firm</h3>${byFirm.map((r) => `<div class="row firm"><b>${e(r.name)}</b><span>${fmt(r.out)} received</span><span>${fmt(r.cost)} spent</span><b class="${tone(r.out - r.cost)}">${fmt(r.out - r.cost)}</b></div>`).join('') || empty()}`;
+ <h3>Net return by firm</h3>${byFirm.map((r) => `<div class="row firm"><b>${badge(r.name)}${e(r.name)}</b><span>${fmt(r.out)} received</span><span>${fmt(r.cost)} spent</span><b class="${tone(r.out - r.cost)}">${fmt(r.out - r.cost)}</b></div>`).join('') || empty()}`;
   const panel = $('#monthlyWindow');
   if (panel) {
     const [a, b] = panel.querySelectorAll('input');
@@ -303,19 +308,51 @@ function board() {
       rows
         .map((a) => {
           const i = db.accts.indexOf(a);
-          return `<article><button data-do="detail:${i}">${identity(a)}</button>${btn('edit:accts:' + i, 'Edit', 'pencil')}</article>`;
+          return `<article draggable="${stage !== 'failed'}" data-card="${i}"><button data-do="detail:${i}">${identity(a)}</button>${btn('edit:accts:' + i, 'Edit', 'pencil')}<div class="boardFacts">${stage === 'failed' ? 'Closed ' + e(a.blownDate || '') : e(stages[stage]) + ' P&L ' + fmt(risk(a).value)}${stage === 'eval' ? btn('promote:' + i, 'Fund', 'arrow-right') : ''}${stage === 'funded' ? btn('promote:' + i, 'Go live', 'arrow-right') : ''}</div></article>`;
         })
         .join('') || '<p>No accounts</p>';
     const head = e(stages[stage]) + ' · ' + rows.length;
     return stage === 'failed'
       ? `<details><summary>${head}</summary><div>${content}</div></details>`
-      : `<section><h3>${head}</h3>${content}</section>`;
+      : `<section data-lane="${stage}"><h3>${head}</h3>${content}</section>`;
   };
   $('#main').innerHTML =
     title('Account lifecycle', 'Board', btn('new:accts', 'New account', 'plus', 'outline')) +
-    '<div class="compact">' +
+    '<p class="boardHelp">Drag an evaluation to Funded or a funded account to Live. Each new phase starts at $0 P&L. Use Edit for any other stage.</p><div class="compact">' +
     ['eval', 'funded', 'live', 'failed'].map(column).join('') +
     '</div>';
+  const board = $('.compact');
+  let source;
+  board.ondragstart = (ev) => {
+    source = ev.target.closest('[data-card]');
+    if (!source) return;
+    ev.dataTransfer.setData('text/plain', source.dataset.card);
+    ev.dataTransfer.effectAllowed = 'move';
+  };
+  const target = (ev) => {
+    const lane = ev.target.closest('[data-lane]');
+    if (!source || !lane) return;
+    const allowed = { eval: 'funded', funded: 'live' };
+    if (allowed[db.accts[source.dataset.card].stage] === lane.dataset.lane) return lane;
+  };
+  board.ondragover = (ev) => {
+    const lane = target(ev);
+    if (lane) {
+      ev.preventDefault();
+      lane.classList.add('drop');
+    }
+  };
+  board.ondragleave = (ev) => ev.target.closest('[data-lane]')?.classList.remove('drop');
+  board.ondrop = (ev) => {
+    if (!target(ev)) return;
+    ev.preventDefault();
+    source.querySelector('[data-do^=promote]').click();
+    source = null;
+  };
+  board.ondragend = () => {
+    source = null;
+    board.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop'));
+  };
 }
 function vault() {
   const cards = db.debts.filter((r) => r.cardBalance === true);
@@ -356,7 +393,7 @@ function coach() {
     for (const r of rows) m.set(f(r), (m.get(f(r)) || 0) + Math.round(r.amt * 100) / 100);
     return [...m].sort((a, b) => b[1] - a[1]);
   };
-  const days = by(pnl, (r) => r.date),
+  const days = by(combined(), (r) => r.date),
     win = days.filter((x) => x[1] > 0),
     loss = days.filter((x) => x[1] < 0);
   const firms = by([...p, ...money.map((x) => ({ ...x, amt: -x.amt }))], (x) => x.firm || 'Other');
@@ -368,13 +405,13 @@ function coach() {
   const pass = accts.filter((a) => a.passed).length,
     fail = accts.filter((a) => a.stage === 'failed' && !a.passed).length;
   const insight = (heading, body, tip, page) =>
-    `<section><button data-do="${page}">${heading} ↗</button><p>${e(body)}</p><small>${e(tip)}</small></section>`;
+    `<section><button data-do="${page}">${heading} ↗</button><p>${page === 'accounts' ? badge(open[0]?.firm) : ''}${page === 'payouts' && firms.length ? 'Highest net ' + badge(firms[0][0]) + e(pair(firms[0])) + ' · Lowest ' + badge(firms.at(-1)[0]) + e(pair(firms.at(-1))) : e(body)}</p><small>${e(tip)}</small></section>`;
   const pair = (x) => (x ? x[0] + ' (' + fmt(x[1]) + ')' : '—');
   const ops = by(optx, (r) => r.sym || 'Other'),
     spend = by(personal, (r) => cats[r.cat] || r.cat || 'Other');
   const cards = debts.filter((x) => x.cardBalance && paid(x) < x.total).sort((a, b) => b.rate - a.rate);
   const avg = (xs) => (xs.length ? fmt(xs.reduce((s, x) => s + x[1], 0) / xs.length) : '—');
-  const phase = ['eval', 'funded', 'live']
+  const phase = ['funded', 'live']
     .map((s) => stages[s] + ' ' + fmt(total(pnl.filter((x) => x.phase === s))))
     .join(' · ');
   $('#main').innerHTML =
@@ -382,7 +419,7 @@ function coach() {
     summary([
       ['Prop profit', fmt(gross)],
       ['After withdrawals', fmt(left)],
-      ['Trading days', days.length],
+      ['Funded, live & options days', days.length],
       ['Positive days', days.length ? Math.round((100 * win.length) / days.length) + '%' : '—'],
     ]) +
     '<div class="reviews">' +
@@ -405,7 +442,14 @@ function coach() {
     ) +
     insight(
       'Daily performance',
-      'Average positive day ' + avg(win) + ' · Average loss ' + avg(loss) + '. ' + phase,
+      'Average positive day ' +
+        avg(win) +
+        ' · Average loss ' +
+        avg(loss) +
+        '. ' +
+        phase +
+        ' · Options ' +
+        fmt(total(optx)),
       loss.length
         ? 'Review ' +
             pair(loss.at(-1)) +

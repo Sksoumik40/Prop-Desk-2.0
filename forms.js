@@ -1,6 +1,7 @@
-import { db, types, day, stages, kinds, cats, paid } from './model.js?v=2';
+import {badge,rules} from './firms.js';
+import { db, types, day, stages, kinds, cats, paid } from './model.js?v=3';
 import { $, btn, e, modal, notify } from './ui.js';
-import { account, linked } from './views.js?v=folio2';
+import { account, linked } from './views.js?v=folio3';
 const phaseOf = a => a && ['eval', 'funded', 'live'].includes(a.stage) ? a.stage : a?.passed ? 'funded' : 'eval';
 const newId = rows => { let id = Date.now(); while (rows.some(x => String(x.id) === String(id))) id++; return id; };
 const problem = message => { const el = $('#problem'); if (el) el.textContent = message; };
@@ -142,7 +143,14 @@ export function editor(k, index, link, done) {
   );
   const f = $('#entry'),
     controls = f.elements;
-  if (controls.acct)
+  function firmLabel(){
+ const firm=controls.firm?.value||account({acct:controls.acct?.value})?.firm
+ let label=f.querySelector('.firmTag')
+ if(!label){label=document.createElement('div');label.className='firmTag';f.prepend(label)}
+ label.innerHTML=badge(firm)+e(firm)+(k==='accts'&&old?rules(old):'')
+ }
+ firmLabel(); f.addEventListener('change',firmLabel)
+ if (controls.acct)
     controls.acct.onchange = () => {
       const row = account({ acct: controls.acct.value });
       if (!row) return;

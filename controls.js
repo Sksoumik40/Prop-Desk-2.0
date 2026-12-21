@@ -1,5 +1,7 @@
+import { badge } from './firms.js';
+import { db } from './model.js?v=3';
 import { e } from './ui.js';
-import { day } from './model.js?v=2';
+import { day } from './model.js?v=3';
 const picker = document.createElement('dialog');
 picker.id = 'choice';
 picker.setAttribute('aria-label', 'Choose a value');
@@ -22,7 +24,7 @@ function open(t) {
         opts
           .map(
             (o, i) =>
-              `<button data-choice="${i}" class="${o.value === t.value ? 'chosen' : ''}" ${o.disabled ? 'disabled' : ''}>${e(o.label || o.value)}</button>`,
+              `<button data-choice="${i}" class="${o.value === t.value ? 'chosen' : ''}" ${o.disabled ? 'disabled' : ''}>${badge(t.name === 'acct' ? db.accts.find((a) => String(a.id) === o.value)?.firm : o.label, t.name !== 'acct')}${e(o.label || o.value)}</button>`,
           )
           .join('') +
         '</div>';

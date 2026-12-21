@@ -1,7 +1,7 @@
-import './controls.js';
-import { risk } from './model.js?v=2';
-import { mount } from './folio.js?v=2';
-import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=2';
+import './controls.js?v=3';
+import { risk } from './model.js?v=3';
+import { mount } from './folio.js?v=3';
+import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=3';
 import { $, e, icon, btn, tool, modal, close, notify, fail } from './ui.js';
 
 let page = 'home',
@@ -94,6 +94,22 @@ function act(b) {
       r.bufferOffset = Number(document.querySelector('[data-buffer="' + k + '"]').value) - risk(r).headroom;
     return done(next);
   }
+  if (a === 'promote') {
+    const next = structuredClone(db),
+      row = next.accts[k];
+    if (page !== 'board' || !row || !['eval', 'funded'].includes(row.stage)) return;
+    const stage = row.stage === 'eval' ? 'funded' : 'live';
+    row.stage = stage;
+    row.passed = true;
+    row.passedDate ||= day();
+    row.blownDate = '';
+    delete row.bufferOffset;
+    row.previousPhaseEntries = next.pnl
+      .filter((x) => String(x.acct) === String(row.id) && x.phase === stage)
+      .map((x) => x.id);
+    row.history = [...(row.history || []), { date: day(), text: 'Moved to ' + stage + ' · starting P&L $0' }];
+    return done(next);
+  }
   if (a === 'manage') return go(page, { manage: true });
   if (a === 'collapse') {
     if (mobile.matches) return mobileNav(false);
@@ -124,8 +140,8 @@ $('#editor').onclick = (ev) => {
   if (ev.target === $('#editor') && ev.clientX < ev.target.getBoundingClientRect().left) close();
 };
 history.scrollRestoration = 'manual';
-import { workspace, find, detail, debt, month } from './views.js?v=folio2';
-import { editor, picker, special } from './forms.js?v=2';
+import { workspace, find, detail, debt, month } from './views.js?v=folio3';
+import { editor, picker, special } from './forms.js?v=3';
 import {
   apply,
   center,
@@ -136,8 +152,8 @@ import {
   reviewSync,
   disconnect,
   reconnect,
-} from './data.js?v=2';
-import { prior } from './model.js?v=2';
+} from './data.js?v=3';
+import { prior } from './model.js?v=3';
 function refresh() {
   const y = scrollY;
   const options = ['ledger', 'money', 'payouts', 'withdrawals', 'vault', 'options'].includes(page)

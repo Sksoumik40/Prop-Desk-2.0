@@ -1,5 +1,6 @@
-import { risk } from './model.js?v=2';
-import { db, fmt, total, cash, received, paid, active, day, demo, kinds } from './model.js?v=2';
+import { badge, rules } from './firms.js';
+import { risk, combined } from './model.js?v=3';
+import { db, fmt, total, cash, received, paid, active, day, demo, kinds } from './model.js?v=3';
 import { e, btn } from './ui.js';
 const sum = (r) => r.amt ?? r.pnl ?? 0;
 function group(rows, field = 'date', value = sum) {
@@ -16,8 +17,8 @@ const rangeMap = new Map(),
 let masked = false,
   metric = 'Cash curve';
 const money = (v) => (masked ? '••••' : fmt(v));
-function period(key, rows) {
-  const dates = rows
+function period(key, rows, domain = rows) {
+  const dates = domain
     .map((r) => r.date)
     .filter(Boolean)
     .sort();
@@ -30,16 +31,24 @@ function period(key, rows) {
     : '';
   return [rows.filter((r) => r.date >= a && r.date <= b), controls];
 }
-function plot(rows, small = false) {
-  const series = daily(rows);
+function plot(rows, small = false, timeline) {
+  const map = new Map(daily(rows));
+  const series = rows.length && timeline ? timeline.map((d) => [d, map.get(d) || 0]) : [...map];
+
   if (!series.length) return '<span class="quiet">No entries in range</span>';
   let v = 0;
   const vals = series.map(([, x]) => (v += x));
   const lo = Math.min(0, ...vals),
     hi = Math.max(0, ...vals),
     peak = Math.max(1, ...series.map(([, x]) => Math.abs(x)));
+  const first = Date.parse(series[0][0]),
+    span = Date.parse(series.at(-1)[0]) - first;
   const points = vals.map((n, i) => [
-    10 + (580 * (i + 1)) / vals.length,
+    10 +
+      580 *
+        (span > 0
+          ? (Date.parse(series[i][0]) - first + 86400000) / (span + 86400000)
+          : (i + 1) / vals.length),
     12 + (202 * (hi - n)) / (hi - lo || 1),
   ]);
   const line = [[10, 12 + (202 * hi) / (hi - lo || 1)], ...points].join(' ');
@@ -87,13 +96,22 @@ function sheets(page) {
     add(
       title,
       split(
-        big(sub, value),
+        big(
+          sub,
+          value,
+          rows.length > 1
+            ? 'Highest ' +
+                format(Math.max(...rows.map((x) => x[1]))) +
+                ' · Lowest ' +
+                format(Math.min(...rows.map((x) => x[1])))
+            : '',
+        ),
         range +
           '<div class="ranks">' +
           (rows
             .map(
-              ([name, v]) =>
-                `<div><span>${e(name)}</span><b>${e(format(v))}</b><i style="width:${(100 * Math.abs(v)) / max}%;background:${v < 0 ? '#c58d8d' : 'currentColor'}"></i></div>`,
+              ([name, v, firm]) =>
+                `<div><span>${badge(firm || name, !firm)}${e(name)}</span><b>${e(format(v))}</b><i style="width:${(100 * Math.abs(v)) / max}%;background:${v < 0 ? '#c58d8d' : 'currentColor'}"></i></div>`,
             )
             .join('') || 'No records yet') +
           '</div>',
@@ -103,7 +121,15 @@ function sheets(page) {
   function trend(title, sub, data, cal = false) {
     const key = page + title,
       [r, controls] = period(key, data);
-    const graph = controls + plot(r) + '<small>Cumulative · Daily amounts below</small>';
+    const dates = daily(r);
+    const graph =
+      controls +
+      plot(r) +
+      '<div class="scaleNote">Cumulative · Daily bars <span>' +
+      dates.length +
+      ' days · ' +
+      (dates.length ? 'Best ' + money(Math.max(...dates.map((x) => x[1]))) : '—') +
+      '</span></div>';
     add(
       title,
       cal
@@ -113,7 +139,14 @@ function sheets(page) {
             '</div>' +
             calendar(r, key) +
             '</div>'
-        : split(big(sub, money(total(r))), graph),
+        : split(
+            big(
+              sub,
+              money(total(r)),
+              dates.length ? 'Average per active day ' + money(total(r) / dates.length) : '',
+            ),
+            graph,
+          ),
     );
   }
   function breakdown(title, data, field, sub = 'Total') {
@@ -130,7 +163,17 @@ function sheets(page) {
     );
   const recent = (title, rows) => breakdown(title, rows, 'date', 'Daily total · range');
   if (page === 'home') {
-    const [r, ctrl] = period('cash', c);
+    const domain = [...c, ...o];
+    const [r, ctrl] = period('cash', c, domain);
+    const timeline = daily(period('cash', domain, domain)[0]).map(([d]) => d);
+    let running = 0,
+      peakCash = 0;
+    for (const [, v] of daily(r)) {
+      running += v;
+      peakCash = Math.max(peakCash, running);
+    }
+    const sub = timeline.length ? timeline[0] + '  →  ' + timeline.at(-1) : 'No entries';
+
     const cards = [
       ['Payouts', p],
       ['Trading costs', m],
@@ -138,19 +181,19 @@ function sheets(page) {
       ['Options P&L', o],
     ]
       .map(([name, data], i) => {
-        const [part, controls] = period('mini' + i, data);
-        return `<div><button data-do="${['payouts', 'money', 'withdrawals', 'options'][i]}">${name}</button>${controls}<strong>${money(total(part))}</strong>${plot(part, true)}</div>`;
+        const [part, controls] = period('cash', data, domain);
+        return `<div><button data-do="${['payouts', 'money', 'withdrawals', 'options'][i]}">${name}</button>${controls}<strong>${money(total(part))}</strong>${plot(part, true, timeline)}</div>`;
       })
       .join('');
     add(
       'The Portfolio',
       split(
-        big(
-          'True net profit',
-          money(total(r)),
-          money(total(c.filter((x) => x.date >= day(-29) && x.date <= day()))) + '   /   last 30 days',
-        ),
-        ctrl + plot(r),
+        big('True net profit', money(total(r)), sub),
+        ctrl +
+          plot(r, false, timeline) +
+          '<div class="scaleNote">Net cash · Daily bars <span>' +
+          (r.length ? 'Peak ' + money(peakCash) : '') +
+          '</span></div>',
       ) +
         '<div class="mini">' +
         cards +
@@ -159,13 +202,22 @@ function sheets(page) {
     );
     const streams = {
       'Cash curve': c,
-      'Trading P&L': [...l],
+      'Trading P&L': combined(),
       'Options P&L': o,
       Payouts: p,
       'Trading costs': m,
       Withdrawals: w,
     };
-    trend(metric, metric === 'Cash curve' ? 'After withdrawals' : metric, streams[metric], true);
+    trend(
+      metric,
+      metric === 'Cash curve'
+        ? 'After withdrawals'
+        : metric === 'Trading P&L'
+          ? 'Funded · Live · Options'
+          : metric,
+      streams[metric],
+      true,
+    );
     list.at(-1).content = list.at(-1).content.replace(
       '<div class="focus">',
       '<div class="focus"><select aria-label="Calendar data" id="stream">' +
@@ -190,7 +242,13 @@ function sheets(page) {
         'Account progress',
         'Active accounts · P&L',
         rows.length,
-        rows.map((x) => [x.name, total(part.filter((r) => r.acct === x.id))]),
+        rows.map((x) => [
+          x.name,
+          total(
+            part.filter((r) => String(r.acct) === String(x.id) && !x.previousPhaseEntries?.includes?.(r.id)),
+          ),
+          x.firm,
+        ]),
         money,
         controls,
       );
@@ -210,8 +268,10 @@ function sheets(page) {
     if (payout) breakdown('Payouts by firm', p, 'firm');
   } else if (page === 'performance' || page === 'analytics') {
     trend('Prop profit', 'Before withdrawals', profit);
-    breakdown('Results by phase', l, 'phase');
-    trend('Trading calendar', 'Logged trading P&L', l, true);
+    breakdown('Results by phase', combined(), 'phase');
+    const evalOnly = l.filter((x) => x.phase === 'eval');
+    if (evalOnly.length) trend('Evaluation review', 'Simulated · excluded from P&L', evalOnly);
+    trend('Trading calendar', 'Funded · live · options', combined(), true);
     breakdown('Net by firm', profit, 'firm');
   }
   const hints = {
@@ -258,9 +318,9 @@ function sheets(page) {
           ['Phase total', money(total(phase))],
         ]
       : [
-          ['Trading days', daily(l).length],
-          ['Positive days', daily(l).filter((x) => x[1] > 0).length],
-          ['Trading P&L', money(total(l))],
+          ['Trading days', daily(combined()).length],
+          ['Positive days', daily(combined()).filter((x) => x[1] > 0).length],
+          ['Funded + live + options', money(total(combined()))],
         ]);
   for (const item of list)
     if (!item.tag && !item.content.includes('class="duo"'))
@@ -512,7 +572,7 @@ function gauges(rows) {
           r = risk(a);
         const left = Math.min(dd, Math.max(0, r.headroom)),
           percent = dd ? (100 * left) / dd : 0;
-        return `<article class="gauge"><button data-do="detail:${i}">${e(a.name || a.firm)} ↗</button>
+        return `<article class="gauge"><button data-do="detail:${i}">${badge(a.firm)}${e(a.name || a.firm)} ↗</button>
 <span>${e(a.firm)} · ${e(a.size)}</span><svg class="dial" viewBox="0 0 200 108"><path d="M12 100 A88 88 0 0 1 188 100"/><path class="arc" pathLength="100" stroke-dasharray="${percent} 100" d="M12 100 A88 88 0 0 1 188 100"/></svg>
 <output>${dd ? percent.toFixed(1) + '%' : '—'}</output><strong>${dd ? money(left) + ' left' : 'Set drawdown'}</strong>
 <input data-buffer="${i}" aria-label="Remaining drawdown" type="range" min="0" max="${dd}" step=".01" value="${left}" ${dd ? '' : 'disabled'}>
