@@ -1,4 +1,6 @@
 import {
+  paid,
+  cats,
   db,
   day,
   active,
@@ -22,6 +24,7 @@ const tabs = [
   "Firm returns",
   "Trading habits",
   "Monthly recap",
+  "Planning",
 ];
 const same = (a, x) => String(a.id) === String(x.acct);
 const phase = (a) =>
@@ -462,9 +465,15 @@ export function intelligence() {
     root
       .querySelectorAll("[data-tab]")
       .forEach((b, j) => b.setAttribute("aria-pressed", i === j));
-    panel.innerHTML = [brief, accountsView, sims, returns, habits, recap][i](
-      accounts,
-    );
+    panel.innerHTML = [
+      brief,
+      accountsView,
+      sims,
+      returns,
+      habits,
+      recap,
+      planning,
+    ][i](accounts);
     if (i === 1)
       panel.querySelectorAll("[data-cycle]").forEach((el, j) => {
         const a = accounts.filter((a) => a.stage !== "eval")[j];
@@ -487,6 +496,7 @@ export function intelligence() {
           );
       if (i === 2) simulate(panel, accounts);
       if (i === 5) reel(panel);
+      if (i === 6) project(panel);
     };
     panel.oninput();
     if (i === 0)
@@ -516,4 +526,141 @@ export function intelligence() {
     .querySelectorAll("[data-tab]")
     .forEach((b, j) => (b.onclick = () => show(j)));
   show(0);
+}
+
+function planning(accounts) {
+  const heat = accounts
+    .map((a) => {
+      const buffer = risk(a).headroom;
+      const ratio = a.dd ? (100 * buffer) / Math.abs(a.dd) : null;
+      const tint =
+        ratio === null
+          ? "#878786"
+          : ratio < 25
+            ? "#d27479"
+            : ratio < 60
+              ? "#e2be7b"
+              : "#7fc4ab";
+      return {
+        ratio,
+        html: `<div style="background:${tint}21;border:1px solid ${tint}65">${name(a)}<b style="color:${tint}">${ratio === null ? "No limit" : Math.round(ratio) + "%"}</b>${e(stages[a.stage])} · ${ratio === null ? "Set drawdown" : fmt(buffer)}</div>`,
+      };
+    })
+    .sort((a, b) => (a.ratio ?? Infinity) - (b.ratio ?? Infinity));
+  const rows = combined().filter((x) => x.date && x.date <= day());
+  const windows = [7, 14, 30, 90].map((n) => {
+    const sum = (start, end) =>
+      total(rows.filter((x) => x.date >= day(start) && x.date <= day(end)));
+    return { n, now: sum(n - 1, 0), prior: sum(2 * n - 1, n) };
+  });
+  const max = Math.max(1, ...windows.map((x) => Math.abs(x.now)));
+  const groups = new Map();
+  for (const x of db.personal) {
+    const key = x.cat || "other";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(x);
+  }
+  const all = total(db.personal);
+  const withdrawal = [...groups]
+    .map(([k, v]) => [Object.hasOwn(cats, k) ? cats[k] : k, total(v)])
+    .sort((a, b) => b[1] - a[1]);
+  const recent = (x) => x.date > day(90) && x.date <= day();
+  const monthly = (items) =>
+    Math.round((total(items.filter(recent)) / 3) * 100) / 100;
+  const minimum = db.debts
+    .filter((a) => a.cardBalance === true && a.total > paid(a))
+    .reduce((s, a) => s + Number(a.minPay || 0), 0);
+  return (
+    card(
+      "Active accounts",
+      "Drawdown heatmap",
+      "Remaining buffer relative to original drawdown. Red under 25%, amber under 60%, green from 60%." +
+        (heat.length
+          ? '<div class="heatmap">' +
+            heat.map((x) => x.html).join("") +
+            "</div>"
+          : " Add an account to begin."),
+    ) +
+    grid(
+      card(
+        "Funded · Live · Options",
+        "Rolling P&L",
+        "Each window ends today. Change compares the preceding equal period." +
+          '<div class="rollChart">' +
+          windows
+            .map(
+              ({ n, now, prior }) =>
+                line(n + " days", fmt(now)) +
+                "Change " +
+                fmt(now - prior) +
+                meter((Math.abs(now) / max) * 100),
+            )
+            .join("") +
+          "</div>",
+      ),
+      card(
+        "All withdrawals",
+        fmt(all),
+        '<div class="allocChart">' +
+          (withdrawal
+            .map(
+              ([k, v]) =>
+                line(
+                  e(k),
+                  fmt(v) +
+                    " · " +
+                    (all ? Math.round((100 * v) / all) : 0) +
+                    "%",
+                ) + meter(all ? (100 * v) / all : 0),
+            )
+            .join("") || "No withdrawals yet.") +
+          "</div>",
+      ),
+    ) +
+    card(
+      "Monthly planning",
+      "Financial freedom simulator",
+      "Starting estimates use the last 90 days divided by three. Adjust expenses to exclude anything counted separately, including debt payments. Amounts are before tax." +
+        '<div class="ifields">' +
+        field(
+          "living",
+          "Living expenses $",
+          monthly(db.personal.filter((x) => !["cc", "loans"].includes(x.cat))),
+        ) +
+        field("debt", "Debt payments $", minimum) +
+        field("savings", "Savings goal $", 0) +
+        field("fees", "Trading costs $", monthly(db.money)) +
+        field("income", "Other income $", 0) +
+        '</div><output id="projection"></output>',
+    ) +
+    card(
+      "Evaluation purchase reminder",
+      "Cooldown",
+      '<label><input style="display:inline;width:auto" type="checkbox" id="cooldown" ' +
+        (localStorage.getItem("pd.cooldown") === "off" ? "" : "checked") +
+        "> Remind me before logging a new evaluation or purchase after an account closed today or yesterday.</label>",
+    )
+  );
+}
+function project(panel) {
+  const get = (k) => number(panel, k);
+  const values = ["living", "debt", "savings", "fees", "income"].map(get);
+  const goal = Math.max(
+    0,
+    values.slice(0, 4).reduce((s, v) => s + v, 0) - get("income"),
+  );
+  const pace =
+    total(
+      db.payouts.filter(
+        (x) => received(x) && x.date > day(90) && x.date <= day(),
+      ),
+    ) / 3;
+  panel.querySelector("#projection").innerHTML = values.every((x) => x >= 0)
+    ? line("Monthly payouts needed", fmt(goal)) +
+      line("Recent monthly payout pace", fmt(pace)) +
+      line("Additional payouts needed", fmt(Math.max(0, goal - pace))) +
+      meter(goal ? (100 * pace) / goal : 100)
+    : "Enter nonnegative amounts.";
+  panel.querySelector("#cooldown").onchange = (ev) =>
+    localStorage.setItem("pd.cooldown", ev.target.checked ? "on" : "off");
 }

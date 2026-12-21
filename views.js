@@ -302,26 +302,30 @@ const labels = {
   options: 'Options',
 };
 function board() {
-  const column = (stage) => {
+  const column = (stage, archive=false) => {
     const rows = db.accts.filter((a) => a.stage === stage);
+    const failed=stage==='failed';
+    if(failed)rows.sort((a,b)=>String(b.blownDate||'').localeCompare(String(a.blownDate||'')) || (b.closedAt||0)-(a.closedAt||0));
     const content =
-      rows
+      (failed&&!archive?rows.slice(0,8):rows)
         .map((a) => {
           const i = db.accts.indexOf(a);
-          return `<article draggable="${stage !== 'failed'}" data-card="${i}"><button data-do="detail:${i}">${identity(a)}</button>${btn('edit:accts:' + i, 'Edit', 'pencil')}<div class="boardFacts">${stage === 'failed' ? 'Closed ' + e(a.blownDate || '') : e(stages[stage]) + ' P&L ' + fmt(risk(a).value)}${stage === 'eval' ? btn('promote:' + i, 'Fund', 'arrow-right') : ''}${stage === 'funded' ? btn('promote:' + i, 'Go live', 'arrow-right') : ''}</div></article>`;
+          return `<article draggable="${stage !== 'failed'}" data-card="${i}"><button data-do="detail:${i}">${identity(a)}</button>${btn('edit:accts:' + i, 'Edit', 'pencil')}<div class="boardFacts">${failed ? e(a.reason||'Cause not set')+' · '+e(a.blownDate||'') : e(stages[stage]) + ' P&L ' + fmt(risk(a).value)}${stage === 'eval' ? btn('promote:' + i, 'Fund', 'arrow-right') : ''}${stage === 'funded' ? btn('promote:' + i, 'Go live', 'arrow-right') : ''}${failed?'':btn('failAccount:'+i,'Fail','x')}</div></article>`;
         })
         .join('') || '<p>No accounts</p>';
     const head = e(stages[stage]) + ' · ' + rows.length;
-    return stage === 'failed'
-      ? `<details><summary>${head}</summary><div>${content}</div></details>`
+    if(failed&&!archive)return `<section data-lane="failed"><h3>Failed · ${rows.length}</h3>${content}<button class="older">${rows.length>8?'+'+(rows.length-8)+' older · ':''}View all closed ↓</button></section>`;
+    return archive
+      ? `<details id="archive"><summary>${head}</summary><div>${content}</div></details>`
       : `<section data-lane="${stage}"><h3>${head}</h3>${content}</section>`;
   };
   $('#main').innerHTML =
     title('Account lifecycle', 'Board', btn('new:accts', 'New account', 'plus', 'outline')) +
-    '<p class="boardHelp">Drag an evaluation to Funded or a funded account to Live. Each new phase starts at $0 P&L. Use Edit for any other stage.</p><div class="compact">' +
-    ['eval', 'funded', 'live', 'failed'].map(column).join('') +
+    '<p class="boardHelp">Drag an evaluation to Funded or a funded account to Live. Each new phase starts at $0 P&L. Drop any active account into Failed to close it. Edit its closure reason anytime.</p><div class="compact">' +
+    ['eval', 'funded', 'live', 'failed'].map(s=>column(s)).join('')+column('failed',true) +
     '</div>';
   const board = $('.compact');
+  board.querySelector('.older').onclick=()=>{const a=board.querySelector('#archive');a.open=true;a.scrollIntoView({block:'start'})};
   let source;
   board.ondragstart = (ev) => {
     source = ev.target.closest('[data-card]');
@@ -331,7 +335,8 @@ function board() {
   };
   const target = (ev) => {
     const lane = ev.target.closest('[data-lane]');
-    if (!source || !lane) return;
+    if (!source || !lane ||source.draggable===false) return;
+    if(lane.dataset.lane==='failed')return lane;
     const allowed = { eval: 'funded', funded: 'live' };
     if (allowed[db.accts[source.dataset.card].stage] === lane.dataset.lane) return lane;
   };
@@ -346,7 +351,7 @@ function board() {
   board.ondrop = (ev) => {
     if (!target(ev)) return;
     ev.preventDefault();
-    source.querySelector('[data-do^=promote]').click();
+    source.querySelector(target(ev).dataset.lane==='failed'?'[data-do^=failAccount]':'[data-do^=promote]').click();
     source = null;
   };
   board.ondragend = () => {

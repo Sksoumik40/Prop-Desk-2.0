@@ -1,0 +1,240 @@
+@media (min-width: 1100px) {
+  body .compact {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1vw;
+  }
+}
+@media (min-width: 730px) and (max-width: 1099px) {
+  body .compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.compact section {
+  padding: 12px;
+  min-width: 0;
+}
+.compact [data-lane] article {
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: #101012a6;
+}
+.compact [data-lane="failed"] article {
+  border-left: 3px solid #b16c70;
+}
+.compact [data-lane="failed"] h3,
+.compact [data-do^="failAccount"] {
+  color: #dca19e;
+}
+.compact .boardFacts {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.compact .older {
+  font-size: 14px;
+  color: var(--gold);
+  text-align: left;
+}
+.compact [data-lane] article > button:first-child {
+  flex-basis: 100%;
+  justify-content: flex-start;
+}
+.plotHost,
+.mini > div {
+  position: relative;
+}
+body
+  :is(
+    .trend,
+    .ranks,
+    .candles,
+    .ibars,
+    .dial,
+    .marketFrame,
+    .heatmap,
+    .rollChart,
+    .allocChart
+  ),
+body .cover .focus .trend {
+  border: 1px solid #e1cfac40;
+  border-radius: 10px;
+  background-color: #10101250;
+  background-image:
+    linear-gradient(#e2d6c00d 1px, transparent 1px),
+    linear-gradient(90deg, #e2d6c00d 1px, transparent 1px);
+  background-size: 10% 20%;
+}
+.ranks,
+.ibars,
+.rollChart,
+.allocChart,
+.heatmap {
+  padding: 12px;
+}
+body button.zoomPlot,
+body .mini button.grip {
+  position: absolute;
+  z-index: 3;
+  right: 0;
+  top: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  font-size: 17px;
+  background: #18181a;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  cursor: zoom-in;
+}
+body .mini button.grip {
+  right: 30px;
+  cursor: grab;
+}
+body .mini > div {
+  padding-top: 6px;
+}
+body .mini > div > button[data-do] {
+  padding-right: 56px;
+  min-height: 24px;
+  letter-spacing: 0.05em;
+}
+body .focus > .zoomPlot {
+  top: auto;
+  bottom: 6px;
+  right: 6px;
+}
+body .plotView {
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  background: #121214;
+  color: var(--ink);
+  padding: 4vw;
+  border: 0;
+  margin: 0;
+  overflow: auto;
+}
+.plotView > button {
+  float: right;
+  color: var(--gold);
+}
+.plotView h2 {
+  margin: 0 0 4vh;
+  font-size: clamp(24px, 4vw, 52px);
+}
+body .plotView > :last-child {
+  width: 100%;
+  height: 72vh;
+  max-height: none;
+  overflow: auto;
+  color: var(--gold);
+}
+.plotView .ranks > div {
+  font-size: 20px;
+}
+.payclock {
+  padding: 22px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  margin-top: 22px;
+}
+.payclock label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin: 14px 0;
+}
+.payclock input {
+  width: 140px;
+}
+.heatmap {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 9px;
+}
+.heatmap > div {
+  border-radius: 8px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.heatmap b {
+  display: block;
+  font-size: 22px;
+}
+#intel .rollChart progress,
+#intel .allocChart progress {
+  display: block;
+  margin-bottom: 12px;
+}
+@media (max-width: 650px) {
+  body .mini button.grip,
+  body button.zoomPlot {
+    width: 21px;
+    height: 21px;
+    font-size: 14px;
+  }
+  body .mini button.grip {
+    right: 22px;
+  }
+  body .mini > div > button[data-do] {
+    padding-right: 44px;
+    font-size: 9px;
+  }
+}
+body button.marketZoom {
+  position: static;
+  width: auto;
+  padding: 6px 12px;
+  margin: 12px 0;
+  font-size: 14px;
+}
+body .focus.plotHost .scaleNote {
+  padding-right: 36px;
+}
+body .gauge button.zoomPlot {
+  top: 56px;
+  right: 8px;
+}
+body .plotView .rollChart progress,
+body .plotView .allocChart progress {
+  width: 100%;
+  accent-color: var(--gold);
+}
+body .plotView .heatmap {
+  align-content: center;
+}
+body .plotView .ibars {
+  display: flex;
+  align-items: flex-end;
+}
+body .plotView .ibars i {
+  flex: 1;
+}
+body .plotView .dial {
+  fill: none;
+}
+@media (min-width: 900px) {
+  .cover .fsplit.reverseDesk {
+    grid-template-columns: 61% 39%;
+  }
+  .cover .reverseDesk .big {
+    order: 2;
+    padding-left: 2vw;
+  }
+  .cover .reverseDesk .focus {
+    border-left: 0;
+    border-right: 1px solid var(--edge);
+    padding: 0 2vw 0 0;
+  }
+}
+@media (max-width: 899px) {
+  #deck .flipDesk {
+    display: none;
+  }
+}

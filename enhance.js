@@ -1,0 +1,185 @@
+import { db, paid, fmt } from "./model.js?v=3";
+const layoutKey = "pd.dashboard.layout";
+const charts =
+  ".trend,.ranks,.candles,.ibars,.dial,.marketFrame,.heatmap,.rollChart,.allocChart";
+function expand(plot) {
+  const d = document.createElement("dialog");
+  d.className = "plotView";
+  const close = document.createElement("button");
+  close.textContent = "Close ×";
+  close.onclick = () => d.close();
+  const heading = document.createElement("h2");
+  heading.textContent =
+    plot.title ||
+    plot.closest(".mini>div")?.querySelector("[data-do]")?.textContent ||
+    plot.closest(".leaf")?.querySelector("h2")?.textContent ||
+    plot.parentElement.querySelector("h3")?.textContent ||
+    "Chart";
+  const copy = plot.cloneNode(true);
+  copy.removeAttribute("id");
+  copy
+    .querySelectorAll("[data-do]")
+    .forEach((b) => b.addEventListener("click", () => d.close()));
+  d.append(close, heading, copy);
+  document.body.append(d);
+  d.onclose = () => d.remove();
+  d.showModal();
+  close.focus();
+}
+function arrange(grid) {
+  const cards = [...grid.children];
+  let order = [];
+  try {
+    order = JSON.parse(localStorage.getItem(layoutKey) || "[]");
+  } catch {}
+  if (!Array.isArray(order) || order.slice().sort().join() !== "0,1,2,3")
+    order = [0, 1, 2, 3];
+  const paint = () => order.forEach((i) => grid.append(cards[i]));
+  paint();
+  function swap(i, j) {
+    const a = order.indexOf(i),
+      b = order.indexOf(j);
+    if (a < 0 || b < 0) return;
+    [order[a], order[b]] = [order[b], order[a]];
+    paint();
+    localStorage.setItem(layoutKey, JSON.stringify(order));
+  }
+  let dragged;
+  cards.forEach((c, i) => {
+    const grip = document.createElement("button");
+    grip.className = "grip";
+    grip.textContent = "⠿";
+    grip.title = "Drag to swap or click to move right";
+    grip.setAttribute(
+      "aria-label",
+      "Move " + c.querySelector("button").textContent + " one position forward",
+    );
+    grip.onclick = () => {
+      swap(i, order[(order.indexOf(i) + 1) % 4]);
+      grip.focus();
+    };
+    c.prepend(grip);
+    c.draggable = true;
+    c.ondragstart = (ev) => {
+      dragged = i;
+      ev.dataTransfer.setData("text/plain", String(i));
+    };
+    c.ondragend = () => (dragged = undefined);
+    c.ondragover = (ev) => {
+      if (dragged != null) ev.preventDefault();
+    };
+    c.ondrop = (ev) => {
+      ev.preventDefault();
+      swap(dragged, i);
+      dragged = undefined;
+    };
+  });
+}
+function animate(el) {
+  const final = el.textContent;
+  if (
+    !/^-?\$[\d,]+\.\d\d$/.test(final) ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    return;
+  const value = Number(final.replace(/[$,]/g, ""));
+  if (!value) return;
+  const start = performance.now();
+  function tick(now) {
+    if (!el.isConnected) return;
+    const t = Math.min(1, Math.max(0, (now - start) / 440));
+    el.textContent = t === 1 ? final : fmt(value * (1 - (1 - t) ** 3));
+    if (t < 1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+function countdown() {
+  const cards = db.debts.filter(
+    (a) => a.cardBalance === true && a.total > paid(a),
+  );
+  if (!cards.length) return;
+  const panel = document.createElement("section");
+  panel.className = "payclock";
+  panel.innerHTML =
+    "<h3>Debt-free countdown</h3><p>Monthly payments start next month. Interest accrues monthly at your entered APR. No new spending or fees. Adjust payments to preview only.</p>" +
+    cards
+      .map(
+        (a, i) =>
+          `<label><span></span><input type="number" min="0" step=".01" aria-label="Monthly payment in dollars" value="${Number(a.minPay) || 0}"><output></output></label>`,
+      )
+      .join("") +
+    "<strong></strong>";
+  const labels = [...panel.querySelectorAll("label")];
+  labels.forEach(
+    (l, i) =>
+      (l.firstChild.textContent =
+        cards[i].name + " · " + Number(cards[i].rate || 0) + "% APR"),
+  );
+  const date = (m) =>
+    new Date(
+      new Date().getFullYear(),
+      new Date().getMonth() + m,
+      1,
+    ).toLocaleDateString("en-US", { month: "short", year: "numeric" });
+  panel.oninput = () => {
+    let longest = 0;
+    labels.forEach((l, i) => {
+      const a = cards[i],
+        payment = Math.round(l.querySelector("input").valueAsNumber * 100),
+        rate = Number(a.rate || 0) / 1200;
+      let left = Math.round((a.total - paid(a)) * 100),
+        months = 0;
+      while (left > 0 && months < 1200 && payment > Math.round(left * rate)) {
+        left += Math.round(left * rate) - payment;
+        months++;
+      }
+      l.querySelector("output").textContent =
+        left > 0
+          ? months === 1200
+            ? "Over 100 years"
+            : "Increase payment to cover interest"
+          : months + " mo · " + date(months);
+      longest = left > 0 ? Infinity : Math.max(longest, months);
+    });
+    panel.querySelector("strong").textContent = isFinite(longest)
+      ? "All cards paid by " + date(longest)
+      : "Adjust payments for a complete estimate.";
+  };
+  panel.oninput();
+  document.querySelector("#main").append(panel);
+}
+const seen = new WeakSet();
+function update() {
+  const main = document.querySelector("#main");
+  function each(selector, fn) {
+    main.querySelectorAll(selector).forEach((el) => {
+      if (!seen.has(el)) {
+        seen.add(el);
+        fn(el);
+      }
+    });
+  }
+  each(".mini", arrange);
+  each(charts, (plot) => {
+    const btn = document.createElement("button");
+    btn.textContent = "⛶";
+    btn.title = "Expand chart";
+    btn.setAttribute("aria-label", btn.title);
+    btn.className = "zoomPlot";
+    btn.onclick = () => expand(plot);
+    if (plot.matches(".marketFrame")) {
+      btn.classList.add("marketZoom");
+      btn.textContent = "⛶ Expand " + plot.title;
+      plot.before(btn);
+      return;
+    }
+    plot.parentElement.classList.add("plotHost");
+    plot.before(btn);
+  });
+  each(".big strong,.mini strong,#intel h3,.goalNumber", animate);
+  if (document.body.dataset.page === "vault") each("h1", countdown);
+}
+new MutationObserver((records) => {
+  if (records.some((r) => [...r.addedNodes].some((x) => x.nodeType === 1)))
+    update();
+}).observe(document.querySelector("#main"), { childList: true, subtree: true });

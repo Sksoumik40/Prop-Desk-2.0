@@ -17,7 +17,7 @@ import {
   same,
 } from './model.js?v=3';
 import { modal, btn, icon, notify, fail, e, $, close } from './ui.js';
-import { pair } from './views.js?v=folio3';
+import { pair } from './views.js?v=grid';
 let candidate = null;
 const local = () => {
   if (demo) throw Error('Open My desk to use this feature.');

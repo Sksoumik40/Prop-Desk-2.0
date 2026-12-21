@@ -353,6 +353,19 @@ export function mount(page, label) {
  <footer><div>${cards.map((x, i) => `<button data-jump="${i}" aria-label="${x.title}"></button>`).join('')}</div><button id="explore"></button><span></span></footer></div></div>`;
     deck = main.querySelector('#deck');
     panels = [...deck.querySelectorAll('.leaf')];
+    if(page==='home'){
+      const split=deck.querySelector('.cover .fsplit')
+      const flip=document.createElement('button')
+      flip.className='flipDesk'
+      flip.textContent='⇄ Swap sides'
+      const reverse=localStorage.getItem('pd.flip')==='yes'
+      split.classList.toggle('reverseDesk',reverse)
+      flip.onclick=()=>{
+        localStorage.setItem('pd.flip',split.classList.toggle('reverseDesk')?'yes':'no')
+        measure()
+      }
+      deck.querySelector('header span').after(flip)
+    }
     measure();
     pos = index;
     draw();

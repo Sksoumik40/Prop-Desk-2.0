@@ -1,7 +1,7 @@
 import {badge,rules} from './firms.js';
 import { db, types, day, stages, kinds, cats, paid } from './model.js?v=3';
 import { $, btn, e, modal, notify } from './ui.js';
-import { account, linked } from './views.js?v=folio3';
+import { account, linked } from './views.js?v=grid';
 const phaseOf = a => a && ['eval', 'funded', 'live'].includes(a.stage) ? a.stage : a?.passed ? 'funded' : 'eval';
 const newId = rows => { let id = Date.now(); while (rows.some(x => String(x.id) === String(id))) id++; return id; };
 const problem = message => { const el = $('#problem'); if (el) el.textContent = message; };
@@ -143,6 +143,15 @@ export function editor(k, index, link, done) {
   );
   const f = $('#entry'),
     controls = f.elements;
+  const cooldown=db.accts.some(a=>a.stage==='failed'&&a.blownDate>=day(1)&&a.blownDate<=day());
+  if(!old&&cooldown&&['money','accts'].includes(k)){
+    const tip=document.createElement('p');
+    tip.style.color='var(--gold)';
+    tip.textContent='Recent closure · Consider waiting a day before buying another evaluation. Review the last loss and your fee budget first.';
+    f.prepend(tip);
+    const update=()=>tip.hidden=localStorage.getItem('pd.cooldown')==='off'||(k==='money'?controls.kind.value!=='buy':controls.stage.value!=='eval');
+    f.addEventListener('change',update);update();
+  }
   function firmLabel(){
  const firm=controls.firm?.value||account({acct:controls.acct?.value})?.firm
  let label=f.querySelector('.firmTag')

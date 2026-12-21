@@ -1,7 +1,8 @@
-import { intelligence } from './intelligence.js';
+import './enhance.js';
+import { intelligence } from './intelligence.js?v=grid';
 import './controls.js?v=3';
 import { risk } from './model.js?v=3';
-import { mount } from './folio.js?v=3';
+import { mount } from './folio.js?v=grid';
 import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=3';
 import { $, e, icon, btn, tool, modal, close, notify, fail } from './ui.js';
 
@@ -97,6 +98,17 @@ function act(b) {
       r.bufferOffset = Number(document.querySelector('[data-buffer="' + k + '"]').value) - risk(r).headroom;
     return done(next);
   }
+  if (a === 'failAccount' && page==='board'){
+    const next=structuredClone(db),row=next.accts[k];
+    if(!row||row.stage==='failed')return;
+    row.closedFrom=row.stage;
+    row.passed=row.stage!=='eval';
+    row.stage='failed';
+    row.closedAt=Date.now();
+    row.blownDate=day();
+    row.history=[...(row.history||[]),{date:day(),text:'Closed from '+row.closedFrom}];
+    return done(next);
+  }
   if (a === 'promote') {
     const next = structuredClone(db),
       row = next.accts[k];
@@ -143,8 +155,8 @@ $('#editor').onclick = (ev) => {
   if (ev.target === $('#editor') && ev.clientX < ev.target.getBoundingClientRect().left) close();
 };
 history.scrollRestoration = 'manual';
-import { workspace, find, detail, debt, month } from './views.js?v=folio3';
-import { editor, picker, special } from './forms.js?v=3';
+import { workspace, find, detail, debt, month } from './views.js?v=grid';
+import { editor, picker, special } from './forms.js?v=grid';
 import {
   apply,
   center,
@@ -155,7 +167,7 @@ import {
   reviewSync,
   disconnect,
   reconnect,
-} from './data.js?v=3';
+} from './data.js?v=grid';
 import { prior } from './model.js?v=3';
 function refresh() {
   const y = scrollY;
@@ -244,7 +256,7 @@ window.addEventListener('keydown', (ev) => {
     ev.preventDefault();
     find();
   }
-  if (ev.key === 'Escape' && !$('#editor').open && page !== 'home') go('home');
+  if (ev.key === 'Escape' && !document.querySelector('dialog[open]') && page !== 'home') go('home');
 });
 
 $('#mobile-menu').addEventListener('click', () => mobileNav(!document.body.classList.contains('nav-open')));
