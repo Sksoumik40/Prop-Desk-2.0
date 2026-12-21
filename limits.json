@@ -1,0 +1,105 @@
+{
+  "date": "2026-12-21",
+  "rows": {
+    "Topstep|Trading Combine|50K": [
+      3000,
+      2000,
+      null
+    ],
+    "Topstep|Trading Combine|100K": [
+      6000,
+      3000,
+      null
+    ],
+    "Topstep|Trading Combine|150K": [
+      9000,
+      4500,
+      null
+    ],
+    "FTMO Futures|Growth|50K": [
+      3000,
+      2000,
+      null
+    ],
+    "FTMO Futures|Growth|100K": [
+      6000,
+      3000,
+      null
+    ],
+    "FTMO Futures|Growth|150K": [
+      9000,
+      4500,
+      null
+    ],
+    "MyFundedFutures|Rapid EOD|25K": [
+      1500,
+      1000,
+      null
+    ],
+    "MyFundedFutures|Rapid EOD|50K": [
+      3000,
+      2000,
+      null
+    ],
+    "Lucid Trading|LucidDaily|25K": [
+      1250,
+      1000,
+      50
+    ],
+    "Lucid Trading|LucidDaily|50K": [
+      3000,
+      2000,
+      50
+    ],
+    "Lucid Trading|LucidDaily|100K": [
+      6000,
+      3000,
+      50
+    ],
+    "Lucid Trading|LucidDaily|150K": [
+      9000,
+      4500,
+      50
+    ],
+    "Lucid Trading|LucidMaxx|25K": [
+      1250,
+      1000,
+      40
+    ],
+    "Lucid Trading|LucidMaxx|50K": [
+      3000,
+      2000,
+      40
+    ],
+    "Lucid Trading|LucidMaxx|100K": [
+      6000,
+      3000,
+      40
+    ],
+    "Lucid Trading|LucidMaxx|150K": [
+      9000,
+      4500,
+      40
+    ],
+    "Lucid Trading|Pre Live|25K": [
+      1000,
+      1000,
+      null
+    ],
+    "Lucid Trading|Pre Live|50K": [
+      2000,
+      2000,
+      null
+    ],
+    "Lucid Trading|Pre Live|100K": [
+      3000,
+      3000,
+      null
+    ],
+    "Lucid Trading|Pre Live|150K": [
+      4500,
+      4500,
+      null
+    ]
+  }
+}
