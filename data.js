@@ -1,6 +1,6 @@
 import {
   db,
-  keys,
+  keys,snapshots,
   types,
   demo,
   validate,
@@ -15,9 +15,9 @@ import {
   prior,
   blank,
   same,
-} from './model.js?v=3';
+} from './model.js?v=split1';
 import { modal, btn, icon, notify, fail, e, $, close } from './ui.js';
-import { pair } from './views.js?v=grid';
+import { pair } from './views.js?v=split1';
 let candidate = null;
 const local = () => {
   if (demo) throw Error('Open My desk to use this feature.');
@@ -36,14 +36,15 @@ export function center() {
  ${demo ? btn('personal', 'Open my desk', 'arrow-up-right') : btn('import', 'Import JSON backup', 'upload')}
  ${btn('export', demo ? 'Download sample JSON' : 'Download backup', 'download')}
  ${previous ? btn('prior', 'Review pre-import copy', 'undo-2') : ''}
- ${btn('undo', 'Undo last change', 'undo-2')}
+ ${btn('undo', 'Undo last change', 'undo-2')+btn('redo','Redo','arrow-right')}
+ ${!demo?snapshots().map((x,i)=>btn('snapshot:'+i,'Review '+new Date(x.when).toLocaleString(),'database')).join(''):''}
  ${!demo ? btn('sync', client ? 'Manage Supabase sync' : 'Connect Supabase', 'cloud') + btn('demo', 'Explore demo', 'play') : ''}
  </div>
  <h3>Inventory</h3>${inventory(db)}<p>${demo ? 'Sample data stays in this tab. Cloud disabled.' : client ? 'Signed in · ' + e(syncState) : 'Supabase disconnected'}</p>`,
   );
 }
 function inventory(d) {
-  return keys.map((k) => pair(types[k][0], d[k].length)).join('');
+  return keys.filter(k=>k!=='optx').map((k) => pair(types[k][0], d[k].length)).join('');
 }
 export function download() {
   const file = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
@@ -65,7 +66,7 @@ export function inspect(raw) {
     `<div class="kicker">${count(incoming)} records · settings included</div><h3>${fmt(total(cash(incoming)))} true net</h3>
  ${inventory(incoming)}
  ${missing ? `<p>${missing} entries have missing account links. Their values stay in your totals. You can repair them in the ledger.</p>` : ''}
- ${count(db) ? `<p>Merge adds ${merged.added} new records. ${merged.conflicts} matching IDs differ. Your local versions and settings take priority. Restore replaces this desk with the file. Both keep one local recovery copy.</p>` : ''}
+ ${count(db) ? `<p>Merge adds ${merged.added} new records. ${merged.conflicts} matching IDs differ. Your local versions and settings take priority. Restore replaces this desk with the file. A recovery copy is kept before import. Earlier snapshots depend on browser storage.</p>` : ''}
  <div class="inline">${btn('apply', count(db) ? 'Merge ' + merged.added + ' new records' : 'Import ' + count(incoming) + ' records', 'check', 'gold')}${count(db) ? btn('replace', 'Restore entire file', '', 'outline') : ''}</div>`,
   );
 }

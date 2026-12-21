@@ -1,27 +1,37 @@
-import {badge,rules} from './firms.js';
-import { db, types, day, stages, kinds, cats, paid } from './model.js?v=3';
+import { planForm } from './plans.js?v=split1';
+import { badge, rules } from './firms.js?v=split1';
+import { db, types, day, stages, kinds, cats, paid, splitNet, fmt } from './model.js?v=split1';
 import { $, btn, e, modal, notify } from './ui.js';
-import { account, linked } from './views.js?v=grid';
-const phaseOf = a => a && ['eval', 'funded', 'live'].includes(a.stage) ? a.stage : a?.passed ? 'funded' : 'eval';
-const newId = rows => { let id = Date.now(); while (rows.some(x => String(x.id) === String(id))) id++; return id; };
-const problem = message => { const el = $('#problem'); if (el) el.textContent = message; };
+import { account, linked } from './views.js?v=split1';
+const phaseOf = (a) =>
+  a && ['eval', 'funded', 'live'].includes(a.stage) ? a.stage : a?.passed ? 'funded' : 'eval';
+const newId = (rows) => {
+  let id = Date.now();
+  while (rows.some((x) => String(x.id) === String(id))) id++;
+  return id;
+};
+const problem = (message) => {
+  const el = $('#problem');
+  if (el) el.textContent = message;
+};
 const blank = {
   accts: { stage: 'eval', size: '50K', dd: 2000, target: 3000, history: [] },
   debts: { base: 0, log: [] },
-  optx: { broker: 'Robinhood', sym: 'SPY' },
+
   payouts: { status: 'received' },
   pnl: { phase: 'eval' },
 };
 export function picker() {
   modal(
     'Add entry',
-    `<div class="choices">${Object.entries(types).filter(([k])=>k!=='journal')
+    `<div class="choices">${Object.entries(types)
+      .filter(([k]) => k !== 'journal' && k !== 'optx')
       .map(([k, [n, i]]) => btn('new:' + k, n, i))
       .join('')}</div>`,
   );
 }
 export function editor(k, index, link, done) {
-  if (!Object.hasOwn(types, k)) return notify('Unknown entry type.');
+  if (k === 'optx' || !Object.hasOwn(types, k)) return notify('Unknown entry type.');
   if (index != null && !db[k]?.[index]) return notify('Entry no longer exists.');
   const old = db[k]?.[index],
     r = old || { date: day(), ...blank[k] };
@@ -48,7 +58,11 @@ export function editor(k, index, link, done) {
   const num = (key, n, v = r[key], min = 0) => field(key, n, 'number', v, false, 'min="' + min + '"');
   const choices = {
     '': k === 'pnl' ? 'Select account' : 'Unlinked',
-    ...Object.fromEntries(db.accts.map((x) => [x.id, x.name + ' · ' + x.firm])),
+    ...Object.fromEntries(
+      db.accts
+        .filter((x) => k !== 'payouts' || ['funded', 'live'].includes(x.stage) || String(x.id) === String(a?.id))
+        .map((x) => [x.id, x.name + ' · ' + x.firm]),
+    ),
   };
   if (r.acct && !a) choices[r.acct] = 'Keep missing link';
   let fields = '';
@@ -78,7 +92,8 @@ export function editor(k, index, link, done) {
       field('passedDate', 'Passed', 'date') +
       field('blownDate', 'Closed', 'date') +
       field('s2', 'Step two start', 'date') +
-      field('reason', 'Closure reason') + field('note', 'Account notes', 'textarea');
+      field('reason', 'Closure reason') +
+      field('note', 'Account notes', 'textarea');
   } else if (k === 'debts') {
     fields =
       field('name', 'Balance name', 'text', r.name, true) +
@@ -107,21 +122,33 @@ export function editor(k, index, link, done) {
       fields += field('firm', 'Firm', 'text', r.firm ?? a?.firm, false, 'list="firms"');
       if (k !== 'journal')
         fields +=
-          field('type', 'Program', 'text', r.type ?? a?.type) +
-          field('size', 'Size', 'text', r.size ?? a?.size);
+          field('type', 'Program', 'text', r.type ?? a?.type) + field('size', 'Size', 'text', r.size ?? a?.size);
     }
     if (k === 'personal') fields += field('cat', 'Category', cats);
-    if (k === 'optx')
+    if (k === 'payouts') {
       fields +=
-        field('broker', 'Broker', 'text', r.broker, true) + field('sym', 'Ticker', 'text', r.sym, true);
-    fields += field(
-      k === 'journal' ? 'pnl' : 'amt',
-      ['optx', 'journal', 'pnl'].includes(k) ? 'Signed P&L ($)' : 'Amount ($)',
-      'number',
-      (k === 'journal' ? r.pnl ?? 0 : r.amt ?? ''),
-      true,
-      ['optx', 'journal', 'pnl'].includes(k) ? '' : 'min="0"',
-    );
+        field(
+          'requestedAmount',
+          'Requested ($)',
+          'number',
+          r.requestedAmount ?? r.amt ?? '',
+          true,
+          'min="0.01"',
+        ) +
+        field('splitPercent', 'Your share (%)', 'number', r.splitPercent ?? 100, true, 'min="0" max="100"') +
+        '<output id="splitPreview"></output>';
+      if (old && !r.debitStage && (!r.requestedAmount || r.legacyReceipt))
+        fields +=
+          '<label><input type="checkbox" id="applyDebit"> Apply gross deduction to linked account (previously untracked)</label>';
+    } else
+      fields += field(
+        k === 'journal' ? 'pnl' : 'amt',
+        ['journal', 'pnl'].includes(k) ? 'Signed P&L ($)' : 'Amount ($)',
+        'number',
+        k === 'journal' ? (r.pnl ?? 0) : (r.amt ?? ''),
+        true,
+        ['journal', 'pnl'].includes(k) ? '' : 'min="0"',
+      );
   }
   fields += field('date', k === 'accts' ? 'Opened' : 'Date', 'date', r.date, true);
   if (k !== 'accts') fields += field('note', 'Notes', 'textarea');
@@ -134,7 +161,7 @@ export function editor(k, index, link, done) {
       'Apex Trader Funding',
       'Alpha Futures',
       'MyFundedFutures',
-      'FTMO Futures',
+      'FTMO Futures','MyFundedPerps','Vest Markets',
     ]),
   ];
   modal(
@@ -143,29 +170,77 @@ export function editor(k, index, link, done) {
   );
   const f = $('#entry'),
     controls = f.elements;
-  const cooldown=db.accts.some(a=>a.stage==='failed'&&a.blownDate>=day(1)&&a.blownDate<=day());
-  if(!old&&cooldown&&['money','accts'].includes(k)){
-    const tip=document.createElement('p');
-    tip.style.color='var(--gold)';
-    tip.textContent='Recent closure · Consider waiting a day before buying another evaluation. Review the last loss and your fee budget first.';
-    f.prepend(tip);
-    const update=()=>tip.hidden=localStorage.getItem('pd.cooldown')==='off'||(k==='money'?controls.kind.value!=='buy':controls.stage.value!=='eval');
-    f.addEventListener('change',update);update();
+  if (k === 'payouts') {
+    const preview = () => {
+      const g = controls.requestedAmount.valueAsNumber,
+        p = controls.splitPercent.valueAsNumber,
+        n = splitNet(g, p);
+      const acct = db.accts.find((x) => String(x.id) === controls.acct.value);
+      const stage = old?.debitStage && String(old.acct) === controls.acct.value ? old.debitStage : acct?.stage;
+      const debit =
+        ['funded', 'live'].includes(stage) &&
+        (!old || old.debitStage || (old.requestedAmount && !old.legacyReceipt) || f.querySelector('#applyDebit')?.checked);
+      f.querySelector('#splitPreview').textContent =
+        g > 0 && p >= 0 && p <= 100
+          ? 'Your payout ' +
+            fmt(n) +
+            ' · Firm ' +
+            fmt(g - n) +
+            (debit ? ' · ' + stages[stage] + ' deduction ' + fmt(g) : ' · No account deduction') +
+            '. Only received payouts enter profit.'
+          : 'Enter the request and your share from 0 to 100%.';
+    };
+    f.addEventListener('input', preview);
+    f.addEventListener('change', preview);
+    preview();
   }
-  function firmLabel(){
- const firm=controls.firm?.value||account({acct:controls.acct?.value})?.firm
- let label=f.querySelector('.firmTag')
- if(!label){label=document.createElement('div');label.className='firmTag';f.prepend(label)}
- label.innerHTML=badge(firm)+e(firm)+(k==='accts'&&old?rules(old):'')
- }
- firmLabel(); f.addEventListener('change',firmLabel)
- if (controls.acct)
+  planForm(f, k, old);
+  if (k === 'payouts' && !old) {
+    const share = () => {
+      const selected = db.accts.find((x) => String(x.id) === controls.acct.value);
+      const prior =
+        selected &&
+        db.payouts
+          .filter((x) => String(x.acct) === controls.acct.value && Number.isFinite(x.splitPercent))
+          .at(-1);
+      controls.splitPercent.value = prior?.splitPercent ?? selected?.defaultShare ?? 100;
+      controls.splitPercent.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    controls.acct.addEventListener('change', share);
+    share();
+  }
+  const cooldown = db.accts.some((a) => a.stage === 'failed' && a.blownDate >= day(1) && a.blownDate <= day());
+  if (!old && cooldown && ['money', 'accts'].includes(k)) {
+    const tip = document.createElement('p');
+    tip.style.color = 'var(--gold)';
+    tip.textContent =
+      'Recent closure · Consider waiting a day before buying another evaluation. Review the last loss and your fee budget first.';
+    f.prepend(tip);
+    const update = () =>
+      (tip.hidden =
+        localStorage.getItem('pd.cooldown') === 'off' ||
+        (k === 'money' ? controls.kind.value !== 'buy' : controls.stage.value !== 'eval'));
+    f.addEventListener('change', update);
+    update();
+  }
+  function firmLabel() {
+    const firm = controls.firm?.value || account({ acct: controls.acct?.value })?.firm;
+    let label = f.querySelector('.firmTag');
+    if (!label) {
+      label = document.createElement('div');
+      label.className = 'firmTag';
+      f.prepend(label);
+    }
+    label.innerHTML = badge(firm) + e(firm) + (k === 'accts' && old ? rules(old) : '');
+  }
+  firmLabel();
+  f.addEventListener('change', firmLabel);
+  if (controls.acct)
     controls.acct.onchange = () => {
       const row = account({ acct: controls.acct.value });
       if (!row) return;
       for (let name of ['firm', 'type', 'size']) if (controls[name]) controls[name].value = row[name] || '';
-      if (controls.phase)
-        controls.phase.value = phaseOf(row);
+      if (controls.phase) controls.phase.value = phaseOf(row);
     };
   if (old)
     $('#remove').onclick = () => {
@@ -189,7 +264,7 @@ export function editor(k, index, link, done) {
     ev.preventDefault();
     const next = structuredClone(db);
     const row = { ...r, id: old?.id ?? newId(next[k]) };
-    if(k==='debts'&&!old) row.cardBalance=true;
+    if (k === 'debts' && !old) row.cardBalance = true;
     for (let key of inputs) {
       const field = controls[key],
         v = field.value.trim();
@@ -198,13 +273,34 @@ export function editor(k, index, link, done) {
         return;
       }
       if (key === 'acct' && v === String(r.acct ?? '')) continue;
-      if (field.type === 'number' && v !== '' && !Number.isFinite(Number(v))) return problem('Enter a valid number.');
+      if (field.type === 'number' && v !== '' && !Number.isFinite(Number(v)))
+        return problem('Enter a valid number.');
       if (old && v === (r[key] ?? '').toString() && key !== 'stage') continue;
       row[key] = field.type === 'number' ? Number(v) : v;
     }
-    if (k === 'debts' && (row.base || 0) + (row.log || []).reduce((sum, x) => sum + Number(x.amt || 0), 0) > row.total + .001) return problem('Recorded payments exceed the opening balance.');
+    if (k === 'payouts') {
+      const acct = next.accts.find((x) => String(x.id) === String(row.acct));
+      const stage = old?.debitStage && String(old.acct) === String(row.acct) ? old.debitStage : acct?.stage;
+      row.amt = splitNet(row.requestedAmount, row.splitPercent);
+      if (!Number.isFinite(row.amt) || row.requestedAmount <= 0 || row.splitPercent < 0 || row.splitPercent > 100)
+        return problem('Check the payout and percentage.');
+      if (!old || old.debitStage || (old.requestedAmount && !old.legacyReceipt) || f.querySelector('#applyDebit')?.checked) {
+        if (!acct && old?.debitStage && String(row.acct) === String(old.acct))
+          return problem('Relink this payout to an account or explicitly choose Unlinked.');
+        if (acct && !['live', 'funded'].includes(stage))
+          return problem('Choose a funded or live account, or leave this payout unlinked.');
+        if (acct) {row.debitStage = stage; delete row.legacyReceipt;}
+        else delete row.debitStage;
+      }else row.legacyReceipt=true;
+    }
+    if (
+      k === 'debts' &&
+      (row.base || 0) + (row.log || []).reduce((sum, x) => sum + Number(x.amt || 0), 0) > row.total + 0.001
+    )
+      return problem('Recorded payments exceed the opening balance.');
     if (k === 'accts') {
-      if(row.dd!==r.dd||row.stage!==r.stage||row.ddRule!==r.ddRule)delete row.bufferOffset;
+      if (f.dataset.share) row.defaultShare = +f.dataset.share;
+      if (row.dd !== r.dd || row.stage !== r.stage || row.ddRule !== r.ddRule) delete row.bufferOffset;
       if (row.dd !== r.dd) row.limEst = false;
       row.passed = ['funded', 'live', 'lost'].includes(row.stage);
       if (row.stage === 'lost') row.stage = 'failed';

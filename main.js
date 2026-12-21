@@ -1,9 +1,14 @@
-import './enhance.js';
-import { intelligence } from './intelligence.js?v=grid';
-import './controls.js?v=3';
-import { risk } from './model.js?v=3';
-import { mount } from './folio.js?v=grid';
-import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=3';
+import './enhance.js?v=split1';
+import { reports, review, achievements } from './reports.js?v=split1';
+import { preferences, briefing, rail, setup, celebrate } from './appearance.js?v=split1';
+import { markets } from './market.js?v=split1';
+import { lookupPlan } from './plans.js?v=split1';
+import { snapshots } from './model.js?v=split1';
+import { intelligence } from './intelligence.js?v=split1';
+import './controls.js?v=split1';
+import { risk } from './model.js?v=split1';
+import { mount } from './folio.js?v=split1';
+import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=split1';
 import { $, e, icon, btn, tool, modal, close, notify, fail } from './ui.js';
 
 let page = 'home',
@@ -18,7 +23,6 @@ const groups = [
       ['evals', 'Evals', 'target'],
       ['funded', 'Funded', 'shield-check'],
       ['live', 'Live', 'activity'],
-      ['options', 'Options', 'chart-candlestick'],
     ],
   ],
   [
@@ -37,6 +41,9 @@ const groups = [
       ['coach', 'Trading Coach', 'brain'],
       ['intel', 'Desk Intelligence', 'activity'],
       ['market', 'Market', 'globe'],
+      ['reports', 'Reports', 'book-open'],
+      ['achievements', 'Achievements', 'target'],
+      ['settings', 'Settings', 'settings'],
     ],
   ],
 ];
@@ -61,6 +68,7 @@ function nav() {
   <div class="commands">${btn('add', 'Add entry', 'plus', 'gold')}${btn('ledger', 'Activity ledger', 'book-open', page === 'ledger' ? 'current' : '')}${btn('find', 'Search desk', 'search')}${btn('data', 'Backups & cloud sync', 'database')}${btn('privacy', 'Privacy', 'lock-keyhole')}</div>`;
   $('#primary .current')?.setAttribute('aria-current', 'page');
   tick();
+  rail();
   $('#head').scrollTop = oldScroll;
   const privacy = $('#head [data-do="privacy"]');
   privacy.hidden = page !== 'home';
@@ -76,11 +84,27 @@ function go(p, options = {}) {
   nav();
   document.title = 'Prop Desk · ' + pages[p];
   document.body.dataset.page = p;
-  if(p==='intel'){intelligence(); cleanup=()=>{}; return;}
+  const extra = { reports, achievements, settings: preferences };
+  if (Object.hasOwn(extra, p)) {
+    extra[p]($('#main'));
+    for (const d of document.querySelectorAll('details.chapter')) {
+      const state = localStorage.getItem('pd.fold.' + d.querySelector('summary')?.textContent);
+      if (state) d.open = state === 'yes';
+    }
+    cleanup = () => {};
+    return;
+  }
+  if (p === 'intel') {
+    intelligence();
+    cleanup = () => {};
+    return;
+  }
   if (!options.manage && !['board', 'ledger', 'market', 'vault', 'coach'].includes(p))
     cleanup = mount(p, pages[p]);
   else {
     workspace(p, options);
+    if (p === 'coach') review($('#main'));
+    if (p === 'market') markets($('#main'));
     cleanup = () => {};
     if (!['board', 'ledger', 'market', 'vault', 'coach'].includes(p))
       $('#main').insertAdjacentHTML('afterbegin', btn(p, 'Back to story', 'arrow-left', 'outline'));
@@ -89,6 +113,42 @@ function go(p, options = {}) {
 function act(b) {
   const [a, k, index] = b.dataset.do.split(':');
   if (Object.hasOwn(pages, a)) return go(a);
+  if (a === 'brief') return briefing();
+  if (a === 'snapshot') return inspect(snapshots()[k].data);
+  if (a === 'cause') {
+    const next = structuredClone(db),
+      row = next.accts[k];
+    if (row?.stage !== 'failed') return;
+    row.reason = ['Trailing drawdown', 'Daily loss limit', 'Rule violation', 'Expired', 'Other'][index];
+    if (index === '4') return editor('accts', k, undefined, done);
+    return done(next);
+  }
+  if (a === 'stepTwo') {
+    const next = structuredClone(db),
+      row = next.accts[k];
+    if (!row || row.s2 || row.stage !== 'eval' || row.type !== 'LucidMaxx') return;
+    row.s2 = day();
+    const terms = lookupPlan(row);
+    if (!terms) return editor('accts', k, undefined, done);
+    if (
+      !confirm(
+        'Begin pre-live with target ' +
+          fmt(terms[0]) +
+          ' and drawdown ' +
+          fmt(terms[1]) +
+          '? Earlier entries stay in history.',
+      )
+    )
+      return;
+    row.target = terms[0];
+    row.dd = terms[1];
+    delete row.bufferOffset;
+    row.previousPhaseEntries = next.pnl
+      .filter((x) => String(x.acct) === String(row.id) && x.phase === 'eval')
+      .map((x) => x.id);
+    row.history = [...(row.history || []), { date: day(), text: 'Pre-live started' }];
+    return done(next);
+  }
   if (a === 'buffer' || a === 'auto') {
     const next = structuredClone(db),
       r = next.accts[k];
@@ -98,15 +158,16 @@ function act(b) {
       r.bufferOffset = Number(document.querySelector('[data-buffer="' + k + '"]').value) - risk(r).headroom;
     return done(next);
   }
-  if (a === 'failAccount' && page==='board'){
-    const next=structuredClone(db),row=next.accts[k];
-    if(!row||row.stage==='failed')return;
-    row.closedFrom=row.stage;
-    row.passed=row.stage!=='eval';
-    row.stage='failed';
-    row.closedAt=Date.now();
-    row.blownDate=day();
-    row.history=[...(row.history||[]),{date:day(),text:'Closed from '+row.closedFrom}];
+  if (a === 'failAccount' && page === 'board') {
+    const next = structuredClone(db),
+      row = next.accts[k];
+    if (!row || row.stage === 'failed') return;
+    row.closedFrom = row.stage;
+    row.passed = row.stage !== 'eval';
+    row.stage = 'failed';
+    row.closedAt = Date.now();
+    row.blownDate = day();
+    row.history = [...(row.history || []), { date: day(), text: 'Closed from ' + row.closedFrom }];
     return done(next);
   }
   if (a === 'promote') {
@@ -119,6 +180,9 @@ function act(b) {
     row.passedDate ||= day();
     row.blownDate = '';
     delete row.bufferOffset;
+    row.previousPayouts = next.payouts
+      .filter((x) => String(x.acct) === String(row.id) && x.debitStage === stage)
+      .map((x) => x.id);
     row.previousPhaseEntries = next.pnl
       .filter((x) => String(x.acct) === String(row.id) && x.phase === stage)
       .map((x) => x.id);
@@ -155,8 +219,8 @@ $('#editor').onclick = (ev) => {
   if (ev.target === $('#editor') && ev.clientX < ev.target.getBoundingClientRect().left) close();
 };
 history.scrollRestoration = 'manual';
-import { workspace, find, detail, debt, month } from './views.js?v=grid';
-import { editor, picker, special } from './forms.js?v=grid';
+import { workspace, find, detail, debt, month } from './views.js?v=split1';
+import { editor, picker, special } from './forms.js?v=split1';
 import {
   apply,
   center,
@@ -167,11 +231,11 @@ import {
   reviewSync,
   disconnect,
   reconnect,
-} from './data.js?v=grid';
-import { prior } from './model.js?v=3';
+} from './data.js?v=split1';
+import { prior } from './model.js?v=split1';
 function refresh() {
   const y = scrollY;
-  const options = ['ledger', 'money', 'payouts', 'withdrawals', 'vault', 'options'].includes(page)
+  const options = ['ledger', 'money', 'payouts', 'withdrawals', 'vault'].includes(page)
     ? { category: $('#category')?.value, date: $('#onDate')?.value }
     : ['accounts', 'evals', 'funded', 'live'].includes(page)
       ? { phase: $('#phase')?.value }
@@ -182,10 +246,12 @@ function refresh() {
 }
 function done(next) {
   try {
+    const old = db;
     save(next);
     changed();
     refresh();
-    notify(demo ? 'Saved in demo mode' : 'Saved in this browser');
+    notify(demo ? '✓ Saved in demo mode' : '✓ Saved in this browser');
+    celebrate(old);
   } catch (err) {
     fail(err);
   }
@@ -228,11 +294,12 @@ function handle(a, k, i, b) {
         notify(count(db) + ' records loaded');
       }
       return;
+    case 'redo':
     case 'undo':
-      undo();
+      undo(a === 'redo');
       changed();
       refresh();
-      notify('Last change undone');
+      notify(a === 'redo' ? 'Change restored' : 'Last change undone');
       return;
     case 'personal':
       return location.assign(location.pathname);
@@ -252,6 +319,20 @@ window.addEventListener('cloudchange', () => {
   else notify('Cloud changes received. Reopen this view before editing.');
 });
 window.addEventListener('keydown', (ev) => {
+  if (
+    (ev.metaKey || ev.ctrlKey) &&
+    ['z', 'y'].includes(ev.key.toLowerCase()) &&
+    !ev.target.closest('input,textarea,[contenteditable]') &&
+    !document.querySelector('dialog[open]')
+  ) {
+    ev.preventDefault();
+    try {
+      handle(ev.shiftKey || ev.key.toLowerCase() === 'y' ? 'redo' : 'undo');
+    } catch (err) {
+      fail(err);
+    }
+    return;
+  }
   if ((ev.metaKey || ev.ctrlKey) && ev.key === 'k') {
     ev.preventDefault();
     find();
@@ -294,4 +375,5 @@ document.body.insertAdjacentHTML(
   '<button id="expandRail" data-do="collapse" aria-label="Show sidebar">' + icon('menu', 21) + '</button>',
 );
 go('home');
+setup();
 Promise.resolve(reconnect()).catch(fail);

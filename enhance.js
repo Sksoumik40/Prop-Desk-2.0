@@ -1,7 +1,7 @@
-import { db, paid, fmt } from "./model.js?v=3";
+import { db, paid, fmt } from "./model.js?v=split1";
 const layoutKey = "pd.dashboard.layout";
 const charts =
-  ".trend,.ranks,.candles,.ibars,.dial,.marketFrame,.heatmap,.rollChart,.allocChart";
+  ".trend,.ranks,.candles,.ibars,.dial,.marketFrame,.heatmap,.rollChart,.allocChart,.reportLine,.candlebook,.yearmap,.falls,.treemap,.plates";
 function expand(plot) {
   const d = document.createElement("dialog");
   d.className = "plotView";
@@ -17,6 +17,8 @@ function expand(plot) {
     "Chart";
   const copy = plot.cloneNode(true);
   copy.removeAttribute("id");
+  if(copy.matches('.treemap,.falls,.yearmap,.candlebook,.plates'))heading.textContent=plot.closest('details')?.querySelector('summary')?.textContent||'Report'
+  if(copy.matches('.reportLine'))heading.textContent=plot.previousElementSibling?.previousElementSibling?.textContent||'Account history'
   copy
     .querySelectorAll("[data-do]")
     .forEach((b) => b.addEventListener("click", () => d.close()));
@@ -28,6 +30,10 @@ function expand(plot) {
 }
 function arrange(grid) {
   const cards = [...grid.children];
+  cards.forEach((c,i)=>{if(localStorage.getItem('pd.mini'+i)==='off')c.style.display='none'})
+  const visible=cards.filter(c=>!c.style.display).length
+  grid.style.setProperty('--visible',visible)
+  if(!visible)grid.style.display='none'
   let order = [];
   try {
     order = JSON.parse(localStorage.getItem(layoutKey) || "[]");
@@ -172,6 +178,10 @@ function update() {
       btn.textContent = "⛶ Expand " + plot.title;
       plot.before(btn);
       return;
+    }
+    if(plot.matches('.reportLine,.candlebook,.yearmap,.falls,.treemap,.plates')){
+     btn.classList.add('reportZoom')
+     plot.before(btn);return
     }
     plot.parentElement.classList.add("plotHost");
     plot.before(btn);

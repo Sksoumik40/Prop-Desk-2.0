@@ -12,8 +12,8 @@ import {
   financialSummary,
   stages,
   demo,
-} from "./model.js?v=3";
-import { badge, rules } from "./firms.js";
+} from "./model.js?v=split1";
+import { badge, rules } from "./firms.js?v=split1";
 import { e } from "./ui.js";
 
 const thresholds = new Map();
@@ -89,7 +89,7 @@ function brief(accounts) {
       card(
         "Latest trading day",
         latest ? fmt(latest.amt) : "No entries",
-        latest ? e(latest.date) + " · Funded, live & options" : "",
+        latest ? e(latest.date) + " · Funded & live" : "",
       ),
       card(
         "Awaiting payout",
@@ -229,7 +229,7 @@ function simulate(root, accounts) {
       delta = n("delta"),
       days = n("sessions");
     let floor = r.floor,
-      v = r.value,
+      v = r.balance,
       b = r.headroom,
       i = 0;
     const cap = { eod0: 0, eod100: 100, eodfree: Infinity }[r.rule];
@@ -254,7 +254,7 @@ function simulate(root, accounts) {
         line("Current buffer", fmt(r.headroom)) +
         meter((100 * b) / Math.abs(a.dd)) +
         line("Projected buffer", fmt(b)) +
-        line("Phase P&L", fmt(v)) +
+        line("Phase balance", fmt(v)) +
         (b <= 0 ? "Limit reached by session " + i : "Above the limit") +
         " · " +
         e(r.rule) +
@@ -302,7 +302,7 @@ function returns() {
           " net",
       ),
     ) +
-    "<h2>Profit by firm</h2><p>Received payouts less all recorded trading expenses. Withdrawals and options are separate.</p>" +
+    "<h2>Profit by firm</h2><p>Received payouts less all recorded trading expenses. Withdrawals are separate.</p>" +
     grid(
       ...[...firms.values()]
         .map((x) => ({ ...x, net: total(x.p) - total(x.c) }))
@@ -384,7 +384,7 @@ function habits() {
             : "Compare new purchases with the outcomes of past accounts."),
       ),
     ) +
-    "<p>Session patterns use funded, live and options results. Entries may be daily totals. These patterns cannot establish trading intent or diagnose compulsive behavior.</p>"
+    "<p>Session patterns use funded and live results. Entries may be daily totals. These patterns cannot establish trading intent or diagnose compulsive behavior.</p>"
   );
 }
 function recap() {
@@ -413,7 +413,7 @@ function reel(root) {
               "Positive sessions",
               rows.filter((x) => x.amt > 0).length + " of " + rows.length,
             )
-        : "No funded, live or options sessions.",
+        : "No funded or live sessions.",
     ),
     card(
       "02 / Cash retained",
@@ -583,7 +583,7 @@ function planning(accounts) {
     ) +
     grid(
       card(
-        "Funded · Live · Options",
+        "Funded · Live",
         "Rolling P&L",
         "Each window ends today. Change compares the preceding equal period." +
           '<div class="rollChart">' +

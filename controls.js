@@ -1,7 +1,7 @@
-import { badge } from './firms.js';
-import { db } from './model.js?v=3';
+import { badge } from './firms.js?v=split1';
+import { db } from './model.js?v=split1';
 import { e } from './ui.js';
-import { day } from './model.js?v=3';
+import { day } from './model.js?v=split1';
 const picker = document.createElement('dialog');
 picker.id = 'choice';
 picker.setAttribute('aria-label', 'Choose a value');

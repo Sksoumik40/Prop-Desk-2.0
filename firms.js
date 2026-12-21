@@ -1,3 +1,4 @@
+import { lookupPlan } from './plans.js?v=split1';
 import { e } from './ui.js';
 const firms = [
   [/^ftmo/, 'FF', '#edb88e', 'ftmo.com/en/futures/trading-objectives-and-rules/'],
@@ -20,6 +21,9 @@ const lookup = (name) =>
   );
 export function badge(name, known = false) {
   if (!name) return '';
+  const img = localStorage.getItem('pd.logo.' + name);
+  if (img && /^data:image\/(webp|png);base64,[a-zA-Z0-9+/=]+$/.test(img))
+    return '<img class="seal" alt="' + e(name) + '" src="' + img + '">';
   const match = lookup(name);
   if (!match && known) return '';
   const [, code, color] = match || [null, String(name).slice(0, 2).toUpperCase(), '#d1c7ba'];
@@ -30,12 +34,12 @@ export function rules(a) {
   if (!match) return '';
   const [, code, , url] = match;
   const size = parseFloat(a.size) * (String(a.size).toUpperCase().includes('K') ? 1000 : 1);
-  if(code==='TDF' && /^Miami/i.test(a.type) && [10000,25000,50000].includes(size)){
- const dd={10000:500,25000:1000,50000:1500}[size]
- const targets=[5,6,7].map(p=>size*p/100)
- return `<p>Miami V3 · Static drawdown $${dd} · Selectable targets ${targets.map(t=>'$'+t).join(' / ')}. ${targets.includes(a.target)&&a.dd===dd?'':'Saved terms differ. Check the plan version before editing.'} <a href="https://help.tradeify.co/en/articles/19156355-miami-plan-v3-customize-your-account" target="_blank" rel="noopener noreferrer">Miami rules ↗</a></p>`
- }
- let ref;
+  if (code === 'TDF' && /^Miami/i.test(a.type) && [10000, 25000, 50000].includes(size)) {
+    const dd = { 10000: 500, 25000: 1000, 50000: 1500 }[size];
+    const targets = [5, 6, 7].map((p) => (size * p) / 100);
+    return `<p>Miami V3 · Static drawdown $${dd} · Selectable targets ${targets.map((t) => '$' + t).join(' / ')}. ${targets.includes(a.target) && a.dd === dd ? '' : 'Saved terms differ. Check the plan version before editing.'} <a href="https://help.tradeify.co/en/articles/19156355-miami-plan-v3-customize-your-account" target="_blank" rel="noopener noreferrer">Miami rules ↗</a></p>`;
+  }
+  let ref;
   if (
     size === 50000 &&
     ((code === 'FF' && a.type === 'Growth') ||
@@ -50,6 +54,7 @@ export function rules(a) {
   )
     ref = [6000, 3000];
   if (code === 'MFP' && size === 10000 && a.type === 'Elite') ref = [1000, 500];
+  ref = lookupPlan(a) || ref;
   const text =
     ref && a.stage === 'eval'
       ? `Published ${a.s2 && a.type === 'LucidMaxx' ? 'pre-live' : 'evaluation'} reference · $${ref[0]} target / $${ref[1]} drawdown. ${a.target != ref[0] || a.dd != ref[1] ? 'Saved terms differ. Check your specific agreement.' : ''}`

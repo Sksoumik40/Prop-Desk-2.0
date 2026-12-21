@@ -1,6 +1,6 @@
-import { badge, rules } from './firms.js';
-import { risk, combined } from './model.js?v=3';
-import { db, fmt, total, cash, received, paid, active, day, demo, kinds } from './model.js?v=3';
+import { badge, rules } from './firms.js?v=split1';
+import { risk, combined } from './model.js?v=split1';
+import { db, fmt, total, cash, received, paid, active, day, demo, kinds } from './model.js?v=split1';
 import { e, btn } from './ui.js';
 const sum = (r) => r.amt ?? r.pnl ?? 0;
 function group(rows, field = 'date', value = sum) {
@@ -46,13 +46,11 @@ function plot(rows, small = false, timeline) {
   const points = vals.map((n, i) => [
     10 +
       580 *
-        (span > 0
-          ? (Date.parse(series[i][0]) - first + 86400000) / (span + 86400000)
-          : (i + 1) / vals.length),
+        (span > 0 ? (Date.parse(series[i][0]) - first + 86400000) / (span + 86400000) : (i + 1) / vals.length),
     12 + (202 * (hi - n)) / (hi - lo || 1),
   ]);
   const line = [[10, 12 + (202 * hi) / (hi - lo || 1)], ...points].join(' ');
-  return `<svg class="trend" viewBox="0 0 600 285" preserveAspectRatio="none" role="img" aria-label="Cumulative results"><polyline points="${line}" fill="none" stroke="currentColor" stroke-width="${small ? 1.6 : 2.4}" vector-effect="non-scaling-stroke"/>${points
+  return `<svg class="trend" viewBox="0 0 600 285" preserveAspectRatio="none" role="img" aria-label="Cumulative results"><polyline pathLength="1" style="stroke-dasharray:1;animation:drawLine .9s ease-out" points="${line}" fill="none" stroke="currentColor" stroke-width="${small ? 1.6 : 2.4}" vector-effect="non-scaling-stroke"/>${points
     .map(([x, y], i) => {
       const [date, n] = series[i],
         h = (Math.abs(n) / peak) * 48;
@@ -66,21 +64,29 @@ function calendar(rows, key) {
   let month = rangeMap.get('month' + key) || months.at(-1) || day().slice(0, 7);
   if (month < months[0] || month > months.at(-1)) month = months.at(-1);
   const [y, m] = month.split('-').map(Number);
-  return `<div class="fc"><input aria-label="Calendar month" type="month" data-month="${key}" value="${e(month)}"><div>${[...'MTWTFSS'].map((s) => '<span>' + s + '</span>').join('')}${Array.from(
+  const weekly = new Map();
+  for (const [date, value] of map) {
+    if (!date.startsWith(month)) continue;
+    const week = Math.floor(((new Date(y, m - 1, 1).getDay() + 6) % 7) / 7 + (+date.slice(-2) - 1) / 7);
+    weekly.set(week, (weekly.get(week) || 0) + value);
+  }
+  const payouts = new Set(db.payouts.filter(received).map((x) => x.date));
+  return `<div class="fc" ><input aria-label="Calendar month" type="month" data-month="${key}" value="${e(month)}"><div>${[...'MTWTFSS'].map((s) => '<span>' + s + '</span>').join('')}${Array.from(
     { length: new Date(y, m, 0).getDate() },
     (_, i) => {
       const d = month + '-' + String(i + 1).padStart(2, '0'),
         v = map.get(d);
-      return `<button data-date="${e(d)}" style="${i ? '' : 'grid-column:' + (((new Date(y, m - 1, 1).getDay() + 6) % 7) + 1)}" class="${v == null ? '' : v < 0 ? 'down' : 'up'}">${i + 1}<small>${v == null ? '' : money(v)}</small></button>`;
+      return `<button data-date="${e(d)}" style="${i ? '' : 'grid-column:' + (((new Date(y, m - 1, 1).getDay() + 6) % 7) + 1)}" title="${payouts.has(d) ? 'Payout received' : ''}" data-paid="${payouts.has(d)}" class="${v == null ? '' : v < 0 ? 'down' : 'up'}">${i + 1}<small>${v == null ? '' : money(v)}</small></button>`;
     },
-  ).join('')}</div></div>`;
+  ).join(
+    '',
+  )}</div><span class="weekTotals">◆ Receipt · ${[...weekly].map(([k, v]) => 'W' + (k + 1) + ' ' + money(v)).join(' · ')}</span></div>`;
 }
 function sheets(page) {
   const a = db.accts,
     p = db.payouts.filter(received),
     m = db.money,
     w = db.personal,
-    o = db.optx,
     l = db.pnl,
     c = cash(db),
     profit = cash({ ...db, personal: [] });
@@ -163,7 +169,7 @@ function sheets(page) {
     );
   const recent = (title, rows) => breakdown(title, rows, 'date', 'Daily total · range');
   if (page === 'home') {
-    const domain = [...c, ...o];
+    const domain = c;
     const [r, ctrl] = period('cash', c, domain);
     const timeline = daily(period('cash', domain, domain)[0]).map(([d]) => d);
     let running = 0,
@@ -172,23 +178,41 @@ function sheets(page) {
       running += v;
       peakCash = Math.max(peakCash, running);
     }
+    const watch = a
+      .filter((x) => active(x) && x.dd)
+      .map((x) => [x, risk(x)])
+      .sort((l, r) => l[1].headroom - r[1].headroom)[0];
     const sub = timeline.length ? timeline[0] + '  →  ' + timeline.at(-1) : 'No entries';
 
     const cards = [
       ['Payouts', p],
       ['Trading costs', m],
       ['Withdrawals', w],
-      ['Options P&L', o],
+      ['Before withdrawals', profit],
     ]
       .map(([name, data], i) => {
         const [part, controls] = period('cash', data, domain);
-        return `<div><button data-do="${['payouts', 'money', 'withdrawals', 'options'][i]}">${name}</button>${controls}<strong>${money(total(part))}</strong>${plot(part, true, timeline)}</div>`;
+        const now = new Date(),
+          last = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const byMonth = (d) =>
+          total(
+            data.filter((x) =>
+              x.date.startsWith(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')),
+            ),
+          );
+        const diff = byMonth(now) - byMonth(last);
+        return `<div><button title="Current vs previous month · ${money(diff)}" data-do="${['payouts', 'money', 'withdrawals', 'performance'][i]}">${name}${masked ? '' : diff > 0 ? ' ↗' : diff < 0 ? ' ↘' : ''}</button>${controls}<strong>${money(total(part))}</strong>${plot(part, true, timeline)}</div>`;
       })
       .join('');
     add(
       'The Portfolio',
       split(
-        big('True net profit', money(total(r)), sub),
+        big('True net profit', money(total(r)), sub).replace(
+          '</div>',
+          watch && !masked
+            ? `<button class="watchBar" data-do="detail:${a.indexOf(watch[0])}">Cushion · ${e(watch[0].name)} · ${money(watch[1].headroom)}<i style="width:${Math.min(100, Math.max(0, (watch[1].headroom / watch[0].dd) * 100))}%"></i></button></div>`
+            : '</div>',
+        ),
         ctrl +
           plot(r, false, timeline) +
           '<div class="scaleNote">Net cash · Daily bars <span>' +
@@ -203,18 +227,14 @@ function sheets(page) {
     const streams = {
       'Cash curve': c,
       'Trading P&L': combined(),
-      'Options P&L': o,
+
       Payouts: p,
       'Trading costs': m,
       Withdrawals: w,
     };
     trend(
       metric,
-      metric === 'Cash curve'
-        ? 'After withdrawals'
-        : metric === 'Trading P&L'
-          ? 'Funded · Live · Options'
-          : metric,
+      metric === 'Cash curve' ? 'After withdrawals' : metric === 'Trading P&L' ? 'Funded · Live' : metric,
       streams[metric],
       true,
     );
@@ -244,9 +264,7 @@ function sheets(page) {
         rows.length,
         rows.map((x) => [
           x.name,
-          total(
-            part.filter((r) => String(r.acct) === String(x.id) && !x.previousPhaseEntries?.includes?.(r.id)),
-          ),
+          total(part.filter((r) => String(r.acct) === String(x.id) && !x.previousPhaseEntries?.includes?.(r.id))),
           x.firm,
         ]),
         money,
@@ -254,9 +272,6 @@ function sheets(page) {
       );
     }
     trend('Trading history', stage + ' P&L', entries);
-  } else if (page === 'options') {
-    trend('Options P&L', 'Separate from cash', o);
-    breakdown('Instrument results', o, 'sym');
   } else if (page === 'money') {
     trend('Trading costs', 'Expenses', m);
     breakdown('Spending by firm', m, 'firm');
@@ -265,13 +280,34 @@ function sheets(page) {
       rows = payout ? p : w;
     trend(payout ? 'Payouts received' : 'Withdrawals', payout ? 'Received' : 'Personal', rows);
     breakdown(payout ? 'Monthly payouts' : 'Monthly withdrawals', rows, (x) => x.date.slice(0, 7));
-    if (payout) breakdown('Payouts by firm', p, 'firm');
+    if (payout) {
+      breakdown('Payouts by firm', p, 'firm');
+      const [part, filters] = period(
+        'splits',
+        db.payouts.filter((x) => x.requestedAmount > 0),
+      );
+      const gross = (x) => x.requestedAmount;
+      if (db.payouts.some((x) => x.requestedAmount > 0))
+        bars(
+          'Payout splits',
+          'Total requested',
+          money(group(part, () => 1, gross)[0]?.[1] || 0),
+          [
+            ['Received', total(part.filter(received))],
+            ['Awaiting receipt', total(part.filter((x) => !received(x)))],
+            ['Firm share', total(part.map((x) => ({ amt: gross(x) - x.amt })))],
+            ['Account deductions', total(part.filter((x) => x.debitStage).map((x) => ({ amt: gross(x) })))],
+          ],
+          money,
+          filters,
+        );
+    }
   } else if (page === 'performance' || page === 'analytics') {
     trend('Prop profit', 'Before withdrawals', profit);
     breakdown('Results by phase', combined(), 'phase');
     const evalOnly = l.filter((x) => x.phase === 'eval');
     if (evalOnly.length) trend('Evaluation review', 'Simulated · excluded from P&L', evalOnly);
-    trend('Trading calendar', 'Funded · live · options', combined(), true);
+    trend('Trading calendar', 'Funded · live', combined(), true);
     breakdown('Net by firm', profit, 'firm');
   }
   const hints = {
@@ -301,11 +337,6 @@ function sheets(page) {
       ['Average', w.length ? money(total(w) / w.length) : '—'],
       ['Retained', money(total(c))],
     ],
-    options: [
-      ['Positive', o.filter((x) => x.amt > 0).length],
-      ['Negative', o.filter((x) => x.amt < 0).length],
-      ['Instruments', new Set(o.map((x) => x.sym)).size],
-    ],
   };
   const stage = page === 'evals' ? 'eval' : page;
   const phase = l.filter((x) => x.phase === stage);
@@ -320,7 +351,7 @@ function sheets(page) {
       : [
           ['Trading days', daily(combined()).length],
           ['Positive days', daily(combined()).filter((x) => x[1] > 0).length],
-          ['Funded + live + options', money(total(combined()))],
+          ['Funded + live', money(total(combined()))],
         ]);
   for (const item of list)
     if (!item.tag && !item.content.includes('class="duo"'))
@@ -353,18 +384,24 @@ export function mount(page, label) {
  <footer><div>${cards.map((x, i) => `<button data-jump="${i}" aria-label="${x.title}"></button>`).join('')}</div><button id="explore"></button><span></span></footer></div></div>`;
     deck = main.querySelector('#deck');
     panels = [...deck.querySelectorAll('.leaf')];
-    if(page==='home'){
-      const split=deck.querySelector('.cover .fsplit')
-      const flip=document.createElement('button')
-      flip.className='flipDesk'
-      flip.textContent='⇄ Swap sides'
-      const reverse=localStorage.getItem('pd.flip')==='yes'
-      split.classList.toggle('reverseDesk',reverse)
-      flip.onclick=()=>{
-        localStorage.setItem('pd.flip',split.classList.toggle('reverseDesk')?'yes':'no')
-        measure()
-      }
-      deck.querySelector('header span').after(flip)
+    if (page === 'home') {
+      const split = deck.querySelector('.cover .fsplit');
+      const flip = document.createElement('button');
+      flip.className = 'flipDesk';
+      flip.textContent = '⇄ Swap sides';
+      const reverse = localStorage.getItem('pd.flip') === 'yes';
+      split.classList.toggle('reverseDesk', reverse);
+      flip.onclick = () => {
+        localStorage.setItem('pd.flip', split.classList.toggle('reverseDesk') ? 'yes' : 'no');
+        measure();
+      };
+      deck.querySelector('header span').after(flip);
+    }
+    if (page === 'home') {
+      const brief = document.createElement('button');
+      brief.dataset.do = 'brief';
+      brief.textContent = 'Briefing';
+      deck.querySelector('header span').after(brief);
     }
     measure();
     pos = index;
@@ -503,11 +540,19 @@ export function mount(page, label) {
       jump(index + d);
     }
   }
+  let finger;
   function startTouch(ev) {
+    finger = ev.touches[0].clientX;
     touch = ev.target.closest('input,select') ? null : [ev.touches[0].clientY, ev.target.scrollTop];
   }
   function endTouch(ev) {
     if (!touch) return;
+    const flip = ev.target.closest('.gauge')?.querySelector('[data-turn]');
+    if (flip && Math.abs(finger - ev.changedTouches[0].clientX) > 60) {
+      touch = null;
+      flip.click();
+      return;
+    }
     const d = touch[0] - ev.changedTouches[0].clientY;
     touch = null;
     if (Math.abs(d) > 48 && !internal(ev.target, d)) jump(index + Math.sign(d));
@@ -516,6 +561,12 @@ export function mount(page, label) {
   function click(ev) {
     const b = ev.target.closest('button');
     if (!b) return;
+    if (b.matches('[data-turn]')) {
+      const card = b.closest('.gauge');
+      const flipped = card.classList.toggle('turned');
+      b.textContent = flipped ? 'Show drawdown' : 'Show progress';
+      return;
+    }
     if (b.matches('[data-jump]')) jump(+b.dataset.jump);
     if (b.id === 'explore') jump((index + 1) % cards.length);
     if (b.hasAttribute('data-reset')) {
@@ -588,6 +639,7 @@ function gauges(rows) {
         return `<article class="gauge"><button data-do="detail:${i}">${badge(a.firm)}${e(a.name || a.firm)} ↗</button>
 <span>${e(a.firm)} · ${e(a.size)}</span><svg class="dial" viewBox="0 0 200 108"><path d="M12 100 A88 88 0 0 1 188 100"/><path class="arc" pathLength="100" stroke-dasharray="${percent} 100" d="M12 100 A88 88 0 0 1 188 100"/></svg>
 <output>${dd ? percent.toFixed(1) + '%' : '—'}</output><strong>${dd ? money(left) + ' left' : 'Set drawdown'}</strong>
+<button data-turn>Show progress</button><span class="progressFace">${a.target ? Math.max(0, (100 * r.value) / a.target).toFixed(1) + '% of target' : 'Target not set'} · ${money(r.value)}</span>
 <input data-buffer="${i}" aria-label="Remaining drawdown" type="range" min="0" max="${dd}" step=".01" value="${left}" ${dd ? '' : 'disabled'}>
 <span>Limit ${money(dd)} · P&L ${money(r.value)}</span><span>${a.target ? money(Math.max(0, a.target - r.value)) + ' to target' : 'No target'}</span>
 <div>${btn('edit:accts:' + i, 'Edit', 'pencil')} <button data-do="buffer:${i}" disabled>Save</button> ${a.bufferOffset != null ? btn('auto:' + i, 'Auto', 'undo-2') : ''}</div></article>`;
