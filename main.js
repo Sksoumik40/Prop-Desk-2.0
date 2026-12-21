@@ -1,7 +1,7 @@
 import './enhance.js?v=split1';
-import { reports, review, achievements } from './reports.js?v=split1';
-import { preferences, briefing, rail, setup, celebrate } from './appearance.js?v=split1';
-import { markets } from './market.js?v=split1';
+import { reports, review, achievements } from './reports.js?v=split2';
+import { preferences, briefing, rail, setup, celebrate } from './appearance.js?v=split2';
+import { markets } from './market.js?v=split2';
 import { lookupPlan } from './plans.js?v=split1';
 import { snapshots } from './model.js?v=split1';
 import { intelligence } from './intelligence.js?v=split1';
@@ -87,7 +87,7 @@ function go(p, options = {}) {
   const extra = { reports, achievements, settings: preferences };
   if (Object.hasOwn(extra, p)) {
     extra[p]($('#main'));
-    for (const d of document.querySelectorAll('details.chapter')) {
+    for (const d of document.querySelectorAll('details.deskChapter')) {
       const state = localStorage.getItem('pd.fold.' + d.querySelector('summary')?.textContent);
       if (state) d.open = state === 'yes';
     }
@@ -219,8 +219,8 @@ $('#editor').onclick = (ev) => {
   if (ev.target === $('#editor') && ev.clientX < ev.target.getBoundingClientRect().left) close();
 };
 history.scrollRestoration = 'manual';
-import { workspace, find, detail, debt, month } from './views.js?v=split1';
-import { editor, picker, special } from './forms.js?v=split1';
+import { workspace, find, detail, debt, month } from './views.js?v=split2';
+import { editor, picker, special } from './forms.js?v=split2';
 import {
   apply,
   center,
@@ -231,7 +231,7 @@ import {
   reviewSync,
   disconnect,
   reconnect,
-} from './data.js?v=split1';
+} from './data.js?v=split2';
 import { prior } from './model.js?v=split1';
 function refresh() {
   const y = scrollY;

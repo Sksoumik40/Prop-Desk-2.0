@@ -40,7 +40,7 @@ const month = (offset = 0) => {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 };
 const section = (t, x, open = false) =>
-  `<details class="chapter" ${open ? 'open' : ''}><summary>${t}</summary>${x}</details>`;
+  `<details class="deskChapter" ${open ? 'open' : ''}><summary>${t}</summary>${x}</details>`;
 const table = (cols, rows) =>
   `<div class="scrollTable"><table><thead><tr>${cols.map((c) => '<th>' + c + '</th>').join('')}</tr></thead><tbody>${rows.map((r) => '<tr>' + r.map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('')}</tbody></table></div>`;
 const metric = (t, v) => `<div class="stat"><small>${t}</small><strong>${v}</strong></div>`;

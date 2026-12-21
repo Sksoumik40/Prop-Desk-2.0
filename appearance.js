@@ -1,6 +1,6 @@
 import { db, fmt, total, received, day, active, risk, cash, combined, series, demo } from './model.js?v=split1';
 import { e, btn, modal, muted } from './ui.js';
-import { orb } from './market.js?v=split1';
+import { orb } from './market.js?v=split2';
 const $ = (s) => document.querySelector(s);
 const themes = ['Carbon', 'Emerald', 'Sapphire', 'Bordeaux', 'Titanium', 'Ivory', 'Automatic'];
 const colors = ['#f3ebdd', '#e3bb63', '#9ccbb6', '#94b4e7', '#e39b91', '#bea0ce', '#aec4c7'];
@@ -140,7 +140,7 @@ export function setup() {
   document.addEventListener(
     'toggle',
     (ev) => {
-      if (ev.target.matches?.('details.chapter'))
+      if (ev.target.matches?.('details.deskChapter'))
         put('fold.' + ev.target.querySelector('summary')?.textContent, ev.target.open ? 'yes' : 'no');
     },
     true,
@@ -162,7 +162,7 @@ export function setup() {
 }
 export function preferences(root) {
   root.innerHTML = `<div class="suite"><small>DESK PREFERENCES · THIS DEVICE</small><h1>Settings</h1>
- <section class="chapter"><h3>Appearance</h3><div class="inline">${themes.map((t) => '<button class="outline" data-theme-choice="' + t + '">' + t + '</button>').join('')}</div><p>Accent</p><div class="inline">${colors.map((c) => '<button class="swatch" aria-label="' + c + '" style="background:' + c + '" data-shade="' + c + '"></button>').join('')}<input type="color" aria-label="Custom accent" value="${e(read('accent', colors[0]))}"></div>
+ <section class="deskChapter"><h3>Appearance</h3><div class="inline">${themes.map((t) => '<button class="outline" data-theme-choice="' + t + '">' + t + '</button>').join('')}</div><p>Accent</p><div class="inline">${colors.map((c) => '<button class="swatch" aria-label="' + c + '" style="background:' + c + '" data-shade="' + c + '"></button>').join('')}<input type="color" aria-label="Custom accent" value="${e(read('accent', colors[0]))}"></div>
  <label>Profile name<input id="yourName" value="${e(read('name', 'Soumik'))}" maxlength="28"></label>
  <label>Motion intensity<input id="power" type="range" min="0" max="1.6" step=".2" value="${power()}"></label>
  ${Object.entries({
@@ -183,9 +183,9 @@ export function preferences(root) {
        '</label>',
    )
    .join('')}</section>
- <section class="chapter"><h3>Dashboard</h3>${['Payouts', 'Trading costs', 'Withdrawals', 'Before withdrawals'].map((x, i) => '<label><input type="checkbox" data-mini="' + i + '" ' + (read('mini' + i) !== 'off' ? 'checked' : '') + '> ' + x + '</label>').join('')}<button id="resetLayout" class="outline">Reset layout</button></section>
- <section class="chapter"><h3>Firm emblems</h3><p>Choose a local image to replace a firm’s initials on this browser.</p><select id="brandList">${[...new Set(db.accts.map((a) => a.firm).filter(Boolean))].map((x) => '<option>' + e(x) + '</option>').join('')}</select><input id="emblem" type="file" accept="image/png,image/jpeg,image/webp"><button class="outline" id="resetLogo">Restore initials</button><p id="logoNote"></p></section>
- <section class="chapter"><h3>App & recovery</h3><p>Install from the browser menu or use Add to Dock on Safari. Data stays tied to this origin. Download a backup before switching browsers.</p>${btn('data', 'Backup and recovery', 'database', 'outline')}</section></div>`;
+ <section class="deskChapter"><h3>Dashboard</h3>${['Payouts', 'Trading costs', 'Withdrawals', 'Before withdrawals'].map((x, i) => '<label><input type="checkbox" data-mini="' + i + '" ' + (read('mini' + i) !== 'off' ? 'checked' : '') + '> ' + x + '</label>').join('')}<button id="resetLayout" class="outline">Reset layout</button></section>
+ <section class="deskChapter"><h3>Firm emblems</h3><p>Choose a local image to replace a firm’s initials on this browser.</p><select id="brandList">${[...new Set(db.accts.map((a) => a.firm).filter(Boolean))].map((x) => '<option>' + e(x) + '</option>').join('')}</select><input id="emblem" type="file" accept="image/png,image/jpeg,image/webp"><button class="outline" id="resetLogo">Restore initials</button><p id="logoNote"></p></section>
+ <section class="deskChapter"><h3>App & recovery</h3><p>Install from the browser menu or use Add to Dock on Safari. Data stays tied to this origin. Download a backup before switching browsers.</p>${btn('data', 'Backup and recovery', 'database', 'outline')}</section></div>`;
   root.querySelectorAll('[data-theme-choice]').forEach(
     (b) =>
       (b.onclick = () => {

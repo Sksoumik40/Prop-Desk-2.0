@@ -35,7 +35,7 @@ body[data-theme='Ivory']
   :is(#book, #intel, #main, dialog, #head)
   :is(
     .stat,
-    .chapter,
+    .deskChapter,
     .row,
     section:not(.leaf),
     .mini > div,
@@ -171,12 +171,12 @@ body[data-risk='up'] #workspace {
   margin: 32px 0 14px;
 }
 .suite h3,
-.chapter summary {
+.deskChapter summary {
   font: clamp(20px, 2vw, 28px) var(--serif) !important;
   margin: 8px 0;
 }
 .suite p,
-.chapter label {
+.deskChapter label {
   color: var(--dim);
   margin: 12px 0;
 }
@@ -217,7 +217,7 @@ body[data-risk='up'] #workspace {
   border: 1px solid var(--edge);
   border-radius: 10px;
 }
-.chapter,
+.deskChapter,
 .stat,
 .honors > div,
 .tradecard {
@@ -228,14 +228,14 @@ body[data-risk='up'] #workspace {
   overflow-wrap: anywhere;
   min-width: 0;
 }
-.chapter,
+.deskChapter,
 .tradecard {
   margin: 14px 0;
 }
-.chapter summary {
+.deskChapter summary {
   padding: 0;
 }
-.chapter[open] > summary {
+.deskChapter[open] > summary {
   padding-bottom: 14px;
   margin-bottom: 15px;
   border-bottom: 1px solid var(--edge);
@@ -590,7 +590,7 @@ body button.reportZoom {
   .stat strong {
     font-size: 18px;
   }
-  .chapter {
+  .deskChapter {
     padding: 12px;
   }
 }
@@ -621,7 +621,7 @@ body button.reportZoom {
   #workspace,
   #main,
   .suite,
-  .chapter,
+  .deskChapter,
   .stat,
   .scrollTable,
   th {
@@ -647,7 +647,7 @@ body button.reportZoom {
   .statgrid {
     break-inside: avoid;
   }
-  .chapter {
+  .deskChapter {
     break-before: auto;
   }
   #workspace:before {

@@ -1,4 +1,4 @@
-import { accountCard } from './reports.js?v=split1';
+import { accountCard } from './reports.js?v=split2';
 import { badge, rules } from './firms.js?v=split1';
 import {
   db,
