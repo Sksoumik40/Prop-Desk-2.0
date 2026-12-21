@@ -10,7 +10,7 @@
   text-transform: uppercase;
   color: var(--gold);
   font:
-    12px "Space Mono",
+    12px DeskNumbers, "Space Mono",
     monospace;
 }
 #intel h1 {
@@ -97,7 +97,7 @@
   border: 1px solid var(--edge);
   border-radius: 8px;
   color: var(--ink);
-  font: 16px "IBM Plex Sans";
+  font: 16px DeskNumbers, "IBM Plex Sans";
 }
 #intel progress {
   accent-color: var(--gold);

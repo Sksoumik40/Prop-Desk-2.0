@@ -25,8 +25,8 @@ body[data-page='board'] #main {
   justify-content: space-between;
   align-items: center;
   font:
-    12px 'IBM Plex Sans',
-    Arial;
+    12px DeskNumbers, 'IBM Plex Sans',
+    DeskNumbers, Arial;
   color: #c5bfb6;
   gap: 8px;
 }
@@ -59,7 +59,7 @@ body .seal {
   color: var(--tint);
   background: color-mix(in srgb, var(--tint) 10%, #151516);
   border: 1px solid color-mix(in srgb, var(--tint) 35%, transparent);
-  font: 600 10px/1 Arial;
+  font: 600 10px/1 DeskNumbers, Arial;
   letter-spacing: -0.025em;
   margin: 0 6px 0 0;
 }
@@ -78,7 +78,7 @@ body #choice button,
 body #choice b,
 body .when,
 body .fc span {
-  font-family: 'IBM Plex Sans', Arial, sans-serif !important;
+  font-family: DeskNumbers, 'IBM Plex Sans', Arial, sans-serif !important;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }

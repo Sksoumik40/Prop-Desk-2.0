@@ -1,3 +1,11 @@
+/* Use N05 only for figures and financial symbols. Keep the existing text faces. */
+@font-face {
+  font-family: DeskNumbers;
+  src: url(art/manrope600.ttf) format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0030-0039, U+0024-0025, U+002B, U+2212, U+20AC, U+00A3;
+}
 @font-face {
   font-family: "DM Serif Display";
   src: url(art/balance.woff2);
@@ -32,7 +40,7 @@
   --g: 6vw;
   --head: 90px;
   font:
-    15px "IBM Plex Sans",
+    15px DeskNumbers, "IBM Plex Sans",
     sans-serif;
 }
 * {
@@ -101,7 +109,7 @@ h2,
 h3,
 .logo,
 .number {
-  font-family: "Playfair Display", Georgia, serif;
+  font-family: DeskNumbers, "Playfair Display", Georgia, serif;
   font-weight: 400;
   line-height: 1.14;
   letter-spacing: -0.045em;
@@ -356,7 +364,7 @@ p {
 #scrollCue,
 .caps {
   font:
-    11px "Space Mono",
+    11px DeskNumbers, "Space Mono",
     monospace;
   letter-spacing: 0.145em;
   color: var(--gold);
@@ -619,7 +627,7 @@ p {
   display: flex;
   justify-content: space-between;
   color: var(--dim);
-  font: 12px "Space Mono";
+  font: 12px DeskNumbers, "Space Mono";
 }
 .chartFoot button {
   color: var(--gold);
@@ -647,7 +655,7 @@ p {
   left: 12px;
   top: 0;
   white-space: nowrap;
-  font: 12px "Space Mono";
+  font: 12px DeskNumbers, "Space Mono";
   padding: 11px 12px;
   background: #13231f;
   border: 1px solid var(--edge);
@@ -960,7 +968,7 @@ button.row:hover {
   background: linear-gradient(140deg, #173a2d, #090d09);
   border: 1px solid #c7a5684d;
   color: var(--gold);
-  font: 19px "Playfair Display";
+  font: 19px DeskNumbers, "Playfair Display";
   letter-spacing: -0.08em;
   border-radius: 50%;
 }
@@ -1025,7 +1033,7 @@ h3 {
   border-bottom: 1px solid var(--edge);
 }
 .goalNumber {
-  font: 58px "Playfair Display";
+  font: 58px DeskNumbers, "Playfair Display";
   color: var(--gold);
   font-variant-numeric: lining-nums;
 }
@@ -1082,7 +1090,7 @@ meter::-webkit-meter-optimum-value {
 .candles button span {
   position: absolute;
   top: 104%;
-  font: 11px "Space Mono";
+  font: 11px DeskNumbers, "Space Mono";
   color: var(--dim);
 }
 @keyframes build {
@@ -1771,13 +1779,13 @@ dialog label {
 .number, .figures b, #performance h2, .delta strong, .summary strong,
 .river b, .goalNumber, .amount, .acct > .pair, .debt > b,
 .firm b:last-child, .pairline b, .modalhead + .kicker + h2, input[type="number"] {
-  font-family: "DM Serif Display", Georgia, serif;
+  font-family: DeskNumbers, "DM Serif Display", Georgia, serif;
   font-weight: 400;
   letter-spacing: -0.015em;
   font-variant-numeric: lining-nums;
 }
 .acct > .pair small {
-  font-family: "IBM Plex Sans", sans-serif;
+  font-family: DeskNumbers, "IBM Plex Sans", sans-serif;
   letter-spacing: normal;
 }
 
@@ -1804,7 +1812,7 @@ dialog label {
 #sidebar #primary .current { background: linear-gradient(90deg,#ecd09b16,transparent); color: var(--gold); }
 #sidebar #primary .current:after { inset: 5px auto 5px 0; width: 2px; height: auto; box-shadow: 0 0 13px #ecd09b66; }
 #sidebar .nav-group { display: flex; flex-direction: column; gap: 2px; }
-#sidebar .nav-label, #sidebar .nav-group-label { color: var(--dim); font: 10px "Space Mono",monospace; letter-spacing: .13em; text-transform: uppercase; padding: 12px 12px 5px; }
+#sidebar .nav-label, #sidebar .nav-group-label { color: var(--dim); font: 10px DeskNumbers, "Space Mono",monospace; letter-spacing: .13em; text-transform: uppercase; padding: 12px 12px 5px; }
 #sidebar .commands { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; border-top: 1px solid var(--edge); padding-top: 15px; }
 #sidebar .commands [data-do='find'] { display: inline-flex; }
 #sidebar .commands .gold { width: 100%; }
@@ -1829,7 +1837,7 @@ body:not([data-page='home']) #main { padding: 6vh 4.5% 100px; }
   .app-sidebar { width: min(280px,85vw); transform: translateX(-105%); transition: transform .3s ease; }
   body.nav-open .app-sidebar, .app-sidebar.is-open { transform: none; }
   .mobile-bar { display: flex; position: fixed; top: 0; left: 0; right: 0; height: 56px; align-items: center; gap: 15px; padding: 0 5vw; background: #050a09ed; border-bottom: 1px solid var(--edge); z-index: 7; }
-  .mobile-brand { font-family: "Playfair Display",serif; font-size: 22px; }
+  .mobile-brand { font-family: DeskNumbers, "Playfair Display",serif; font-size: 22px; }
   .mobile-menu { min-width: 38px; min-height: 38px; }
   body.nav-open .nav-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; background: #0009; z-index: 7; }
   #stage .chapter { inset: 68px 6vw 8%; }
