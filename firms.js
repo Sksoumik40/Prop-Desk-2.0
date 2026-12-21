@@ -30,7 +30,12 @@ export function rules(a) {
   if (!match) return '';
   const [, code, , url] = match;
   const size = parseFloat(a.size) * (String(a.size).toUpperCase().includes('K') ? 1000 : 1);
-  let ref;
+  if(code==='TDF' && /^Miami/i.test(a.type) && [10000,25000,50000].includes(size)){
+ const dd={10000:500,25000:1000,50000:1500}[size]
+ const targets=[5,6,7].map(p=>size*p/100)
+ return `<p>Miami V3 · Static drawdown $${dd} · Selectable targets ${targets.map(t=>'$'+t).join(' / ')}. ${targets.includes(a.target)&&a.dd===dd?'':'Saved terms differ. Check the plan version before editing.'} <a href="https://help.tradeify.co/en/articles/19156355-miami-plan-v3-customize-your-account" target="_blank" rel="noopener noreferrer">Miami rules ↗</a></p>`
+ }
+ let ref;
   if (
     size === 50000 &&
     ((code === 'FF' && a.type === 'Growth') ||
