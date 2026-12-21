@@ -1,0 +1,26 @@
+name: Refresh public evaluation limits
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/refresh.py
+      - name: Publish limits only to the reference branch
+        run: |
+          git config user.name "Prop Desk references"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp limits.json "$RUNNER_TEMP/limits.json"
+          if git fetch origin reference-data; then
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan reference-data
+          fi
+          cp "$RUNNER_TEMP/limits.json" limits.json
+          git add limits.json
+          git diff --cached --quiet || (git commit -m "Refresh evaluation limits" && git push origin HEAD:reference-data)
