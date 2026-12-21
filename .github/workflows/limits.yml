@@ -16,6 +16,7 @@ jobs:
           git config user.name "Prop Desk references"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           cp limits.json "$RUNNER_TEMP/limits.json"
+          git restore limits.json
           if git fetch origin reference-data; then
             git switch --detach FETCH_HEAD
           else
@@ -23,4 +24,4 @@ jobs:
           fi
           cp "$RUNNER_TEMP/limits.json" limits.json
           git add limits.json
-          git diff --cached --quiet || (git commit -m "Refresh evaluation limits" && git push origin HEAD:reference-data)
+          git diff --cached --quiet || (git commit -m "Refresh evaluation limits" && git push origin HEAD:refs/heads/reference-data)
