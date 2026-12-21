@@ -1,0 +1,157 @@
+#intel {
+  max-width: 1440px;
+  margin: auto;
+  padding: 3vw 0 10vh;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+#intel small {
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--gold);
+  font:
+    12px "Space Mono",
+    monospace;
+}
+#intel h1 {
+  font-size: clamp(38px, 5vw, 84px);
+  line-height: 1.2;
+  margin: 12px 0 24px;
+}
+#intel h2 {
+  font-size: 30px;
+  margin-top: 28px;
+}
+#intel h3 {
+  font-size: clamp(24px, 2vw, 36px);
+  line-height: 1.25;
+  margin: 12px 0;
+  color: var(--ink);
+}
+#itabs,
+.ifields,
+.irow {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#itabs {
+  border-block: 1px solid var(--edge);
+  padding: 12px 0;
+  margin-bottom: 24px;
+}
+#itabs button,
+#intel summary {
+  padding: 10px 14px;
+  border-radius: 24px;
+  cursor: pointer;
+  font-size: 15px;
+}
+#itabs button[aria-pressed="true"] {
+  background: var(--gold);
+  color: #181715;
+}
+#itabs button:hover {
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.igrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+#intel article,
+#intel details {
+  display: block;
+  min-width: 0;
+  border: 1px solid var(--edge);
+  background: #19191bdd;
+  color: var(--dim);
+  border-radius: 16px;
+  padding: clamp(16px, 2vw, 32px);
+  font-size: 16px;
+}
+#intel details {
+  margin-top: 16px;
+}
+#intel iframe {
+  width: 100%;
+  height: 420px;
+  border: 0;
+}
+#intel label {
+  display: block;
+  flex: 1 1 120px;
+  min-width: 0;
+  font-size: 14px;
+  margin: 10px 0;
+}
+#intel input,
+#intel select {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  background: #101012;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  color: var(--ink);
+  font: 16px "IBM Plex Sans";
+}
+#intel progress {
+  accent-color: var(--gold);
+  width: 100%;
+  height: 9px;
+}
+.irow {
+  justify-content: space-between;
+  border-top: 1px solid var(--edge);
+  padding: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.irow strong {
+  color: var(--ink);
+}
+#ireel article {
+  min-height: 48vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 20px 0;
+  background:
+    radial-gradient(ellipse at top right, #41383377, transparent 65%), #121213ee;
+}
+#ireel h3 {
+  font-size: clamp(32px, 6vw, 100px);
+}
+.ibars {
+  display: flex;
+  align-items: end;
+  height: 100px;
+  gap: 4px;
+  margin: 16px 0;
+}
+.ibars i {
+  flex: 1;
+  opacity: 0.75;
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    #ireel article {
+      animation: ireveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+  }
+}
+@keyframes ireveal {
+  from {
+    transform: scale(0.91);
+    opacity: 0.48;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}

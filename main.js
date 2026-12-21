@@ -1,3 +1,4 @@
+import { intelligence } from './intelligence.js';
 import './controls.js?v=3';
 import { risk } from './model.js?v=3';
 import { mount } from './folio.js?v=3';
@@ -33,6 +34,7 @@ const groups = [
     [
       ['performance', 'Performance', 'chart-no-axes-combined'],
       ['coach', 'Trading Coach', 'brain'],
+      ['intel', 'Desk Intelligence', 'activity'],
       ['market', 'Market', 'globe'],
     ],
   ],
@@ -73,6 +75,7 @@ function go(p, options = {}) {
   nav();
   document.title = 'Prop Desk · ' + pages[p];
   document.body.dataset.page = p;
+  if(p==='intel'){intelligence(); cleanup=()=>{}; return;}
   if (!options.manage && !['board', 'ledger', 'market', 'vault', 'coach'].includes(p))
     cleanup = mount(p, pages[p]);
   else {
