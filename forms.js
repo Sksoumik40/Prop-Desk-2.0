@@ -2,7 +2,7 @@ import { planForm } from './plans.js?v=split1';
 import { badge, rules } from './firms.js?v=split1';
 import { db, types, day, stages, kinds, cats, paid, splitNet, fmt } from './model.js?v=split1';
 import { $, btn, e, modal, notify } from './ui.js';
-import { account, linked } from './views.js?v=split2';
+import { account, linked } from './views.js?v=refine';
 const phaseOf = (a) =>
   a && ['eval', 'funded', 'live'].includes(a.stage) ? a.stage : a?.passed ? 'funded' : 'eval';
 const newId = (rows) => {

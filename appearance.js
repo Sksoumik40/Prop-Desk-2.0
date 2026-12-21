@@ -1,6 +1,5 @@
 import { db, fmt, total, received, day, active, risk, cash, combined, series, demo } from './model.js?v=split1';
 import { e, btn, modal, muted } from './ui.js';
-import { orb } from './market.js?v=split2';
 const $ = (s) => document.querySelector(s);
 const themes = ['Carbon', 'Emerald', 'Sapphire', 'Bordeaux', 'Titanium', 'Ivory', 'Automatic'];
 const colors = ['#f3ebdd', '#e3bb63', '#9ccbb6', '#94b4e7', '#e39b91', '#bea0ce', '#aec4c7'];
@@ -25,35 +24,20 @@ function effect() {
   canvas.ariaHidden = 'true';
   if (!canvas.transferControlToOffscreen) return;
   document.body.append(canvas);
-  fx = new Worker('./sparkle.js');
+  fx = new Worker('./sparkle.js?v=quiet');
   const off = canvas.transferControlToOffscreen();
   fx.postMessage({ canvas: off }, [off]);
   const size = () => fx.postMessage({ w: innerWidth, h: innerHeight });
   size();
   addEventListener('resize', size);
-  let prev = 0;
-  document.addEventListener('pointermove', (ev) => {
-    if (!power() || performance.now() - prev < 32) return;
-    prev = performance.now();
-    const x = ev.clientX / innerWidth - 0.5,
-      y = ev.clientY / innerHeight - 0.5;
-    fx.postMessage({ x: x * 9, y: y * 9 });
-    document.body.style.setProperty('--drift', x * 10 + 'px');
-    const el = ev.target.closest('.stat,.tradecard,.honors>div,.compact article');
-    if (el) {
-      const b = el.getBoundingClientRect();
-      el.style.setProperty('--lit', ev.clientX - b.left + 'px');
-      el.style.setProperty('--tilt', ((ev.clientX - b.left) / b.width - 0.5) * 4 + 'deg');
-    }
-  });
   document.addEventListener('visibilitychange', () => fx.postMessage({ power: document.hidden ? 0 : power() }));
 }
 function award(event, title) {
   if (!power() || read(event) === 'off') return;
-  fx?.postMessage({ event });
+  if (event !== 'failure') fx?.postMessage({ event });
   const el = document.createElement('div');
   el.className = 'award ' + event;
-  el.textContent = title;
+  el.textContent = document.body.classList.contains('masked') ? 'Saved' : title;
   document.body.append(el);
   setTimeout(() => el.remove(), 2450);
 }
@@ -73,7 +57,21 @@ export function celebrate(old) {
         `<p>${e(failed.name)} · Saved in the archive.</p><div class="choices">${['Trailing drawdown', 'Daily loss limit', 'Rule violation', 'Expired', 'Other'].map((s, i) => btn('cause:' + db.accts.indexOf(failed) + ':' + i, s, 'arrow-right')).join('')}${btn('close', 'Skip', 'x')}</div>`,
       );
   } else if (pass) award('pass', '✦ Evaluation passed');
-  else if (hit || payout) award('payout', hit ? '✦ ' + fmt(hit) + ' milestone' : '✦ Payout received');
+  else if (hit || payout)
+    award('payout', hit ? '✦ ' + fmt(hit) + ' milestone' : '✦ Payout received · ' + fmt(payout.amt));
+  else if (combined().some((x) => !old.pnl.some((y) => y.id === x.id))) {
+    const best = (rows) =>
+      Math.max(
+        0,
+        ...Object.values(
+          rows.reduce((a, x) => {
+            if (['live', 'funded'].includes(x.phase)) a[x.date] = (a[x.date] || 0) + Number(x.pnl ?? x.amt);
+            return a;
+          }, {}),
+        ),
+      );
+    if (best(db.pnl) > best(old.pnl)) award('payout', '✦ Personal best · Trading day');
+  }
   document.body.classList.add('savedEntry');
   setTimeout(() => document.body.classList.remove('savedEntry'), 800);
 }
@@ -88,9 +86,9 @@ export function rail() {
   const good = total(latest) >= 0;
   const watch = db.accts.filter((a) => active(a) && a.dd).sort((a, b) => risk(a).headroom - risk(b).headroom)[0];
   document.body.dataset.risk = watch && risk(watch).headroom < watch.dd * 0.2 ? 'danger' : good ? 'up' : 'down';
-  profile.innerHTML = `<button id="orb" data-do="market" aria-label="Market">●</button> ${e(read('name', 'My desk'))} · ${day().slice(5)} <svg viewBox="0 0 86 20" width="62"><polyline fill="none" stroke="currentColor" points="${curve.map((x, i) => [(i * 85) / (curve.length - 1 || 1), 18 - (16 * (x.value - lo)) / (hi - lo || 1)]).join(' ')}"/></svg><button class="sessionTime" data-do="market">CME calendar</button><span>${good ? 'Protect the gains. Stay patient.' : 'Pause, reset, protect the next session.'}</span>`;
+  profile.innerHTML = `${e(read('name', 'My desk'))} · ${day().slice(5)} <svg viewBox="0 0 86 20" width="62"><polyline fill="none" stroke="currentColor" points="${curve.map((x, i) => [(i * 85) / (curve.length - 1 || 1), 18 - (16 * (x.value - lo)) / (hi - lo || 1)]).join(' ')}"/></svg>`;
   $('#clocks').after(profile);
-  orb();
+
   for (const [id, stage] of Object.entries({
     evals: 'eval',
     funded: 'funded',
@@ -127,7 +125,7 @@ export function briefing() {
    .slice(0, 5)
    .map((x) => '<p>' + e(x.date) + ' · ' + e(x.firm || x.cat || x.phase || 'Cash') + ' · ' + fmt(x.amt) + '</p>')
    .join('')}
- <div class="inline">${btn('close', 'Open desk', 'arrow-right', 'gold') + btn('intel', 'Desk Intelligence', 'activity')}</div>`,
+ <div class="inline">${btn('close', 'Open desk', 'arrow-right', 'gold')}</div>`,
   );
   put(key, net);
 }

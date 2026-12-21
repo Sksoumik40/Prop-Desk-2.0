@@ -1,13 +1,13 @@
-import './enhance.js?v=split1';
-import { reports, review, achievements } from './reports.js?v=split2';
-import { preferences, briefing, rail, setup, celebrate } from './appearance.js?v=split2';
-import { markets } from './market.js?v=split2';
+import './enhance.js?v=refine';
+import { reports, review } from './reports.js?v=split2';
+import { preferences, briefing, rail, setup, celebrate } from './appearance.js?v=refine';
+import { markets } from './market.js?v=refine';
 import { lookupPlan } from './plans.js?v=split1';
 import { snapshots } from './model.js?v=split1';
-import { intelligence } from './intelligence.js?v=split1';
+import { extras } from './intelligence.js?v=refine';
 import './controls.js?v=split1';
 import { risk } from './model.js?v=split1';
-import { mount } from './folio.js?v=split1';
+import { mount } from './folio.js?v=refine';
 import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=split1';
 import { $, e, icon, btn, tool, modal, close, notify, fail } from './ui.js';
 
@@ -39,10 +39,8 @@ const groups = [
     [
       ['performance', 'Performance', 'chart-no-axes-combined'],
       ['coach', 'Trading Coach', 'brain'],
-      ['intel', 'Desk Intelligence', 'activity'],
       ['market', 'Market', 'globe'],
       ['reports', 'Reports', 'book-open'],
-      ['achievements', 'Achievements', 'target'],
       ['settings', 'Settings', 'settings'],
     ],
   ],
@@ -84,9 +82,10 @@ function go(p, options = {}) {
   nav();
   document.title = 'Prop Desk · ' + pages[p];
   document.body.dataset.page = p;
-  const extra = { reports, achievements, settings: preferences };
+  const extra = { reports, settings: preferences };
   if (Object.hasOwn(extra, p)) {
     extra[p]($('#main'));
+    extras(p);
     for (const d of document.querySelectorAll('details.deskChapter')) {
       const state = localStorage.getItem('pd.fold.' + d.querySelector('summary')?.textContent);
       if (state) d.open = state === 'yes';
@@ -94,8 +93,8 @@ function go(p, options = {}) {
     cleanup = () => {};
     return;
   }
-  if (p === 'intel') {
-    intelligence();
+  if (p === 'market') {
+    markets($('#main'));
     cleanup = () => {};
     return;
   }
@@ -103,8 +102,10 @@ function go(p, options = {}) {
     cleanup = mount(p, pages[p]);
   else {
     workspace(p, options);
-    if (p === 'coach') review($('#main'));
-    if (p === 'market') markets($('#main'));
+    if (p === 'coach') {
+      review($('#main'));
+      extras(p);
+    }
     cleanup = () => {};
     if (!['board', 'ledger', 'market', 'vault', 'coach'].includes(p))
       $('#main').insertAdjacentHTML('afterbegin', btn(p, 'Back to story', 'arrow-left', 'outline'));
@@ -219,8 +220,8 @@ $('#editor').onclick = (ev) => {
   if (ev.target === $('#editor') && ev.clientX < ev.target.getBoundingClientRect().left) close();
 };
 history.scrollRestoration = 'manual';
-import { workspace, find, detail, debt, month } from './views.js?v=split2';
-import { editor, picker, special } from './forms.js?v=split2';
+import { workspace, find, detail, debt, month } from './views.js?v=refine';
+import { editor, picker, special } from './forms.js?v=refine';
 import {
   apply,
   center,
@@ -231,7 +232,7 @@ import {
   reviewSync,
   disconnect,
   reconnect,
-} from './data.js?v=split2';
+} from './data.js?v=refine';
 import { prior } from './model.js?v=split1';
 function refresh() {
   const y = scrollY;

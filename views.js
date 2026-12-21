@@ -520,28 +520,6 @@ function coach() {
     ) +
     '</div>';
 }
-function market() {
-  const symbols = [
-    ['CME_MINI:NQ1!', 'Nasdaq'],
-    ['CME_MINI:ES1!', 'S&P 500'],
-    ['COMEX:GC1!', 'Gold'],
-  ];
-  $('#main').innerHTML =
-    title('TradingView · quotes may be delayed', 'Market') +
-    `<div class="inline">${symbols.map(([s, n], i) => `<button class="outline" data-symbol="${i}">${n}</button>`).join('')}<a id="chartLink" target="_blank" rel="noopener noreferrer">Open futures ↗</a></div><iframe class="marketFrame" title="Futures chart" referrerpolicy="no-referrer"></iframe><p>Embedded OANDA index and spot charts are indicative. Futures prices differ. Use Open futures for the selected contract.</p><h3>Economic calendar</h3><a target="_blank" rel="noopener noreferrer" href="https://www.tradingview.com/economic-calendar/">Open calendar ↗</a><iframe title="Economic calendar" class="marketFrame" src="https://www.tradingview-widget.com/embed-widget/events/?locale=en#%7B%22colorTheme%22%3A%22dark%22%2C%22width%22%3A%22100%25%22%2C%22height%22%3A%22100%25%22%2C%22currencyFilter%22%3A%22USD%22%7D"></iframe>`;
-  function show(i) {
-    const symbol = encodeURIComponent(symbols[i][0]);
-    $('#chartLink').textContent = 'Open ' + ['NQ', 'ES', 'GC'][i] + ' futures ↗';
-    $('#chartLink').href = 'https://www.tradingview.com/chart/?symbol=' + symbol;
-    $('.marketFrame').src =
-      'https://www.tradingview.com/widgetembed/?symbol=' +
-      encodeURIComponent(['OANDA:NAS100USD', 'OANDA:SPX500USD', 'OANDA:XAUUSD'][i]) +
-      '&interval=D&theme=dark&timezone=America%2FNew_York&locale=en&hideideas=1';
-    document.querySelectorAll('[data-symbol]').forEach((b, j) => b.classList.toggle('gold', i === j));
-  }
-  document.querySelectorAll('[data-symbol]').forEach((b, i) => (b.onclick = () => show(i)));
-  show(0);
-}
 export function workspace(page, options = {}) {
   $('#main').innerHTML = '';
   if (page === 'vault') return vault();
@@ -549,7 +527,7 @@ export function workspace(page, options = {}) {
     return accounts({ ...options, phase: phasePages[page], title: labels[page] });
   if (Object.hasOwn(moneyPages, page))
     return ledger({ ...options, category: moneyPages[page], title: labels[page] });
-  const render = { accounts, ledger, analytics, performance: analytics, board, coach, market }[page];
+  const render = { accounts, ledger, analytics, performance: analytics, board, coach }[page];
   if (render) return render(options);
   $('#main').innerHTML = title('Workspace', 'Page unavailable') + empty('Select another section.');
 }

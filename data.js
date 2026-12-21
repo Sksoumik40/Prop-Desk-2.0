@@ -17,7 +17,7 @@ import {
   same,
 } from './model.js?v=split1';
 import { modal, btn, icon, notify, fail, e, $, close } from './ui.js';
-import { pair } from './views.js?v=split2';
+import { pair } from './views.js?v=refine';
 let candidate = null;
 const local = () => {
   if (demo) throw Error('Open My desk to use this feature.');

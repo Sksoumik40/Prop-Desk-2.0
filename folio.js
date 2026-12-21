@@ -1,3 +1,5 @@
+import { links } from './intelligence.js?v=refine';
+let serial = 0;
 import { badge, rules } from './firms.js?v=split1';
 import { risk, combined } from './model.js?v=split1';
 import { db, fmt, total, cash, received, paid, active, day, demo, kinds } from './model.js?v=split1';
@@ -18,6 +20,8 @@ let masked = false,
   metric = 'Cash curve';
 const money = (v) => (masked ? '••••' : fmt(v));
 function period(key, rows, domain = rows) {
+  if (key === 'perf1') domain = [...combined(), ...db.pnl.filter((x) => x.phase === 'eval')];
+  if (key === 'splits') domain = db.payouts.filter((x) => received(x) || x.requestedAmount > 0);
   const dates = domain
     .map((r) => r.date)
     .filter(Boolean)
@@ -27,7 +31,7 @@ function period(key, rows, domain = rows) {
   const a = clamp(from || dates[0]),
     b = clamp(to || dates.at(-1));
   const controls = dates.length
-    ? `<div class="period" data-key="${key}"><input aria-label="Start date" type="date" value="${e(a)}"> – <input aria-label="End date" type="date" value="${e(b)}"><button data-reset title="All dates">↺</button></div>`
+    ? `<div class="period" data-key="${key}" data-last="${dates.at(-1)}"><input aria-label="Start date" type="date" value="${e(a)}"> – <input aria-label="End date" type="date" value="${e(b)}"><button data-reset title="All dates">↺</button></div>`
     : '';
   return [rows.filter((r) => r.date >= a && r.date <= b), controls];
 }
@@ -50,11 +54,13 @@ function plot(rows, small = false, timeline) {
     12 + (202 * (hi - n)) / (hi - lo || 1),
   ]);
   const line = [[10, 12 + (202 * hi) / (hi - lo || 1)], ...points].join(' ');
-  return `<svg class="trend" viewBox="0 0 600 285" preserveAspectRatio="none" role="img" aria-label="Cumulative results"><polyline pathLength="1" style="stroke-dasharray:1;animation:drawLine .9s ease-out" points="${line}" fill="none" stroke="currentColor" stroke-width="${small ? 1.6 : 2.4}" vector-effect="non-scaling-stroke"/>${points
+  const id = 'fade' + serial++,
+    zero = 12 + (202 * hi) / (hi - lo || 1);
+  return `<svg class="trend"  viewBox="0 0 600 285" preserveAspectRatio="none" role="img" aria-label="Cumulative results"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".17"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><polygon points="${line} 590,214 10,214" fill="url(#${id})"/><line x1="10" x2="590" y1="${zero}" y2="${zero}" stroke="currentColor" opacity=".36" stroke-dasharray="4 6"/><polyline pathLength="1" style="stroke-dasharray:1;animation:drawLine .9s ease-out" points="${line}" fill="none" stroke="currentColor" stroke-width="${small ? 1.6 : 2.4}" vector-effect="non-scaling-stroke"/>${points
     .map(([x, y], i) => {
       const [date, n] = series[i],
         h = (Math.abs(n) / peak) * 48;
-      return `<g><title>${e(date)} · ${money(n)} · Running ${money(vals[i])}</title>${small ? '' : `<rect x="${x - Math.min(5.5, 150 / vals.length)}" y="${278 - h}" width="${Math.min(11, 300 / vals.length)}" height="${h}" fill="${n < 0 ? '#ce8888' : 'currentColor'}" opacity=".34"/>`}<circle cx="${x}" cy="${y}" r="${i === vals.length - 1 ? 5 : 2}" fill="currentColor"/></g>`;
+      return `<g data-tip="${e(date)} · ${money(n)} · Running ${money(vals[i])}">${small ? '' : `<rect x="${x - Math.min(5.5, 150 / vals.length)}" y="${278 - h}" width="${Math.min(11, 300 / vals.length)}" height="${h}" fill="${n < 0 ? '#ce8888' : 'currentColor'}" opacity=".34"/>`}<circle cx="${x}" cy="${y}" r="${i === vals.length - 1 ? 5 : 2}" fill="currentColor"/></g>`;
     })
     .join('')}</svg>`;
 }
@@ -126,7 +132,16 @@ function sheets(page) {
   }
   function trend(title, sub, data, cal = false) {
     const key = page + title,
-      [r, controls] = period(key, data);
+      [r, controls] = period(
+        page === 'payouts'
+          ? 'paidTrend'
+          : page === 'evals'
+            ? 'evalsprogress'
+            : page === 'performance' && !cal
+              ? 'perf' + (title === 'Prop profit' ? 0 : 1)
+              : key,
+        data,
+      );
     const dates = daily(r);
     const graph =
       controls +
@@ -156,7 +171,16 @@ function sheets(page) {
     );
   }
   function breakdown(title, data, field, sub = 'Total') {
-    const [r, controls] = period(page + list.length, data);
+    const [r, controls] = period(
+      page === 'payouts'
+        ? list.length === 1
+          ? 'paidTrend'
+          : 'splits'
+        : page === 'performance'
+          ? 'perf' + (field === 'firm' ? 0 : 1)
+          : page + list.length,
+      data,
+    );
     bars(title, sub, money(total(r)), group(r, field), money, controls);
   }
   const counts = (title, rows) =>
@@ -359,6 +383,39 @@ function sheets(page) {
         '<div class="facts"><small>All time</small>' +
         info.map(([k, v]) => '<div>' + k + '<b>' + v + '</b></div>').join('') +
         '</div>';
+  function pair(i, j, title) {
+    const second = list.splice(j, 1)[0],
+      first = list[i];
+    if (['Profit by firm', 'Payout history'].includes(title))
+      second.content = second.content.replace('class="big"', 'class="big duplicate"');
+    const pane = (x) =>
+      '<section><h3>' + x.title + '</h3>' + x.content.split('<div class="facts">')[0] + '</section>';
+    list[i] = { title, content: '<div class="twin">' + pane(first) + pane(second) + '</div>', tag: 'paired' };
+  }
+  if (page === 'performance' || page === 'analytics') {
+    pair(0, list.length - 1, 'Profit by firm');
+    if (list.length === 4) pair(1, 2, 'Phase review');
+  }
+  if (page === 'evals' && list.length === 3) pair(1, 2, 'Evaluation results');
+  if (page === 'payouts') {
+    if (list.length === 4) pair(2, 3, 'Distribution');
+    pair(0, 1, 'Payout history');
+  }
+  const groups = {
+    home: [[], [], ['recap']],
+    accounts: [['health', 'heat'], ['returns']],
+    evals: [['sim'], ['health']],
+    funded: [['ready', 'sim'], ['rolling']],
+    live: [['ready', 'sim'], ['rolling']],
+    performance: [['returns'], ['sim'], ['rolling']],
+    withdrawals: [[], ['allocation', 'plan']],
+    money: [[], ['returns']],
+    payouts: [['ready'], ['returns']],
+  };
+  list.forEach((x, i) => {
+    const keys = groups[page]?.[i];
+    if (keys?.length) x.content += links(keys);
+  });
   return list;
 }
 export function mount(page, label) {
@@ -376,14 +433,28 @@ export function mount(page, label) {
     pos = index;
   function render() {
     stop();
+    pos = index;
     cards = sheets(page);
-    index = Math.min(index, cards.length - 1);
+    pos = index = Math.min(index, cards.length - 1);
     main.innerHTML = `<div id="book"><div id="deck"><header><span>${demo ? 'DEMO · ' : ''}${e(label)}</span>${page === 'home' ? btn('data', 'Data & backups', 'database') : btn('manage', 'Open workspace', 'arrow-up-right')}</header>
  ${cards.map(({ title, content, tag }) => `<section class="leaf ${tag}"><h2>${title}</h2>${content}</section>`).join('')}
  <svg class="bridge" viewBox="0 0 1000 500" preserveAspectRatio="none"><polyline stroke="currentColor" stroke-width="2" fill="none"/></svg>
  <footer><div>${cards.map((x, i) => `<button data-jump="${i}" aria-label="${x.title}"></button>`).join('')}</div><button id="explore"></button><span></span></footer></div></div>`;
     deck = main.querySelector('#deck');
     panels = [...deck.querySelectorAll('.leaf')];
+    for (const panel of panels) {
+      const period = panel.querySelector('.period');
+      if (period)
+        period.insertAdjacentHTML(
+          'afterend',
+          '<div class="quick">' +
+            ['7D', '30D', '90D', 'YTD', 'All']
+              .map((x) => '<button data-span="' + x + '">' + x + '</button>')
+              .join('') +
+            '</div>',
+        );
+    }
+
     if (page === 'home') {
       const split = deck.querySelector('.cover .fsplit');
       const flip = document.createElement('button');
@@ -561,6 +632,20 @@ export function mount(page, label) {
   function click(ev) {
     const b = ev.target.closest('button');
     if (!b) return;
+    if (b.dataset.span) {
+      const { key, last } = b.closest('.leaf').querySelector('.period').dataset;
+      const days = b.dataset.span;
+      if (days === 'All') rangeMap.delete(key);
+      else
+        rangeMap.set(key, [
+          days === 'YTD'
+            ? last.slice(0, 4) + '-01-01'
+            : new Date(Date.parse(last) - (parseInt(days) - 1) * 86400000).toISOString().slice(0, 10),
+          last,
+        ]);
+      render();
+      return;
+    }
     if (b.matches('[data-turn]')) {
       const card = b.closest('.gauge');
       const flipped = card.classList.toggle('turned');
@@ -576,6 +661,7 @@ export function mount(page, label) {
     if (b.dataset.date) window.dispatchEvent(new CustomEvent('datepicked', { detail: b.dataset.date }));
     if (b.dataset.do === 'privacy') {
       masked = !masked;
+      document.body.classList.toggle('masked', masked);
       render();
     }
   }
