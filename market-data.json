@@ -68,7 +68,7 @@
       "date": "2026-12-23T08:30:00-05:00",
       "title": "Durable Goods Orders m/m",
       "previous": "0.2%",
-      "forecast": "-0.5%",
+      "forecast": "-0.7%",
       "impact": "Low",
       "actual": ""
     },
@@ -100,7 +100,7 @@
       "date": "2026-12-23T10:30:00-05:00",
       "title": "Crude Oil Inventories",
       "previous": "-2.1M",
-      "forecast": "",
+      "forecast": "-0.9M",
       "impact": "Low",
       "actual": ""
     },
@@ -108,7 +108,7 @@
       "date": "2026-12-23T12:00:00-05:00",
       "title": "Natural Gas Storage",
       "previous": "-55B",
-      "forecast": "",
+      "forecast": "-100B",
       "impact": "Low",
       "actual": ""
     },
@@ -131,20 +131,20 @@
   ],
   "quotes": {
     "NQ": {
-      "last": 27701.25,
+      "last": 27890.5,
       "prev": 28177.5,
-      "at": 1797955149
+      "at": 1797981737
     },
     "ES": {
-      "last": 7370.25,
+      "last": 7394.5,
       "prev": 7414.75,
-      "at": 1797955147
+      "at": 1797981739
     },
     "GC": {
-      "last": 3620.2,
+      "last": 3619.6,
       "prev": 3635.89990234375,
-      "at": 1797955143
+      "at": 1797981735
     }
   },
-  "updated": "2026-12-22T16:09:09.990989+00:00"
+  "updated": "2026-12-22T23:32:20.327446+00:00"
 }
