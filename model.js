@@ -327,7 +327,7 @@ export function risk(a) {
       ? 'eod0'
       : (a.type === 'LucidMaxx' && a.stage !== 'eval') || /^Miami/.test(a.type)
         ? 'static'
-        : ['Topstep', 'Alpha Futures'].includes(a.firm)
+        : ['Topstep', 'Alpha Futures', 'Take Profit Trader'].includes(a.firm)
           ? 'eod0'
           : ['Tradeify', 'Lucid Trading', 'MyFundedFutures'].includes(a.firm)
             ? 'eod100'

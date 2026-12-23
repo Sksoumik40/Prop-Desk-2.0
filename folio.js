@@ -1,8 +1,8 @@
-import { links } from './intelligence.js?v=refine';
+import { links } from './intelligence.js?v=tpt1';
 let serial = 0;
-import { badge, rules } from './firms.js?v=split1';
-import { risk, combined } from './model.js?v=split1';
-import { db, fmt, total, cash, received, paid, active, day, demo, kinds } from './model.js?v=split1';
+import { badge, rules } from './firms.js?v=tpt1';
+import { risk, combined } from './model.js?v=tpt1';
+import { db, fmt, total, cash, received, paid, active, day, demo, kinds } from './model.js?v=tpt1';
 import { e, btn } from './ui.js';
 const sum = (r) => r.amt ?? r.pnl ?? 0;
 function group(rows, field = 'date', value = sum) {

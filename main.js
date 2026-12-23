@@ -1,14 +1,14 @@
-import './enhance.js?v=fan9';
-import { reports, review } from './reports.js?v=split2';
-import { preferences, briefing, rail, setup, celebrate } from './appearance.js?v=refine';
-import { markets } from './market.js?v=refine';
-import { lookupPlan } from './plans.js?v=split1';
-import { snapshots } from './model.js?v=split1';
-import { extras } from './intelligence.js?v=refine';
-import './controls.js?v=split1';
-import { risk } from './model.js?v=split1';
-import { mount } from './folio.js?v=fan9';
-import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=split1';
+import './enhance.js?v=tpt1';
+import { reports, review } from './reports.js?v=tpt1';
+import { preferences, briefing, rail, setup, celebrate } from './appearance.js?v=tpt1';
+import { markets } from './market.js?v=tpt1';
+import { lookupPlan } from './plans.js?v=tpt1';
+import { snapshots } from './model.js?v=tpt1';
+import { extras } from './intelligence.js?v=tpt1';
+import './controls.js?v=tpt1';
+import { risk } from './model.js?v=tpt1';
+import { mount } from './folio.js?v=tpt1';
+import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=tpt1';
 import { $, e, icon, btn, tool, modal, close, notify, fail } from './ui.js';
 
 let page = 'home',
@@ -220,8 +220,8 @@ $('#editor').onclick = (ev) => {
   if (ev.target === $('#editor') && ev.clientX < ev.target.getBoundingClientRect().left) close();
 };
 history.scrollRestoration = 'manual';
-import { workspace, find, detail, debt, month } from './views.js?v=refine';
-import { editor, picker, special } from './forms.js?v=refine';
+import { workspace, find, detail, debt, month } from './views.js?v=tpt1';
+import { editor, picker, special } from './forms.js?v=tpt1';
 import {
   apply,
   center,
@@ -232,8 +232,8 @@ import {
   reviewSync,
   disconnect,
   reconnect,
-} from './data.js?v=refine';
-import { prior } from './model.js?v=split1';
+} from './data.js?v=tpt1';
+import { prior } from './model.js?v=tpt1';
 function refresh() {
   const y = scrollY;
   const options = ['ledger', 'money', 'payouts', 'withdrawals', 'vault'].includes(page)

@@ -31,6 +31,13 @@ def read(key,s):
     elif key=='top':
         for a,t,d in re.findall(r'\$(50|100|150)K Buying Power [^$]{0,180}\$[^/]{1,35}/month .{0,350}?Profit Target[^$]{0,180}\$([\d,]+) .{0,250}?Max Loss Limit \(One Rule\)[^$]{0,210}\$([\d,]+)',s):put('Topstep','Trading Combine',a,t,d)
 sources={'top':'https://www.topstep.com/topstep-prop','ftmo':'https://ftmo.com/en/futures/trading-objectives-and-rules/','rapid':'https://myfundedfutures.com/plans/rapid-eod','daily':'https://support.lucidtrading.com/en/articles/15996664-luciddaily-evaluation','maxx':'https://support.lucidtrading.com/en/articles/17327076-new-lucidmaxx-program','select':'https://help.tradeify.co/en/articles/12853921-select-evaluation-accounts'}
+try:
+    raw=urllib.request.urlopen('https://takeprofittraderhelp.zendesk.com/api/v2/help_center/en-us/articles/15170265979165.json',timeout=15)
+    article=json.load(raw)['article']['body']
+    table=' '.join(html.unescape(re.sub('<[^>]*>',' ',article)).split()).split('Legacy Accounts')[0]
+    for size,target,dd in re.findall(r'\$(25|50|150)K \d+ contracts? \$([\d,]+) \$([\d,]+)',table,re.I):
+        for plan in ('Classic','Intraday','EOD'):put('Take Profit Trader',plan,size,target,dd,50)
+except Exception as err:print('No refresh TPT',type(err).__name__)
 for k,url in sources.items():
     try:
         n=len(data);read(k,get(url));print(k,len(data)-n)

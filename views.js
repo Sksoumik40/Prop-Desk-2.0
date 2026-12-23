@@ -1,5 +1,5 @@
-import { accountCard } from './reports.js?v=split2';
-import { badge, rules } from './firms.js?v=split1';
+import { accountCard } from './reports.js?v=tpt1';
+import { badge, rules } from './firms.js?v=tpt1';
 import {
   db,
   combined,
@@ -18,7 +18,7 @@ import {
   series,
   risk,
   paid,
-} from './model.js?v=split1';
+} from './model.js?v=tpt1';
 import { $, all, icon, btn, e, date, tool, modal } from './ui.js';
 export const flows = keys.filter((k) => k !== 'optx' && k !== 'journal' && k !== 'accts' && k !== 'debts');
 export const account = (r) => db.accts.find((x) => String(x.id) === String(r.acct));

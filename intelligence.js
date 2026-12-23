@@ -12,8 +12,8 @@ import {
   financialSummary,
   stages,
   demo,
-} from './model.js?v=split1';
-import { badge, rules } from './firms.js?v=split1';
+} from './model.js?v=tpt1';
+import { badge, rules } from './firms.js?v=tpt1';
 import { e, modal } from './ui.js';
 
 const thresholds = new Map();

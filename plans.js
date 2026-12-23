@@ -1,6 +1,7 @@
-import { db, fmt } from './model.js?v=split1';
+import { db, fmt } from './model.js?v=tpt1';
 import { e } from './ui.js';
-let catalog = {},
+import { presets, terms as tptTerms } from './tpt.js';
+let catalog = { ...presets },
   checked = {};
 async function load(url) {
   const { date, rows } = await (
@@ -60,8 +61,19 @@ export function planForm(f, k, old) {
       c.target.value = terms[0];
       c.dd.value = terms[1];
       c.cons.value = terms[2] ?? '';
+      if (presets[id]) {
+        hint.textContent = tptTerms({ type: c.type.value, size: c.size.value, stage: c.stage.value }, terms);
+        return;
+      }
       hint.textContent = 'Reference ' + checked[id] + ' · Check your agreement. Limits remain editable.';
     }
+    c.stage.addEventListener('change', () => {
+      if (c.firm.value === 'Take Profit Trader')
+        hint.textContent = tptTerms(
+          { type: c.type.value, size: c.size.value, stage: c.stage.value },
+          catalog[[c.firm.value, c.type.value, c.size.value].join('|')],
+        );
+    });
     select.onchange = () => {
       if (!select.value) return;
       const [firm, type, size, pct, split] = select.value.split('|');

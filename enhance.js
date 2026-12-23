@@ -1,4 +1,4 @@
-import { db, paid, fmt } from './model.js?v=split1';
+import { db, paid, fmt } from './model.js?v=tpt1';
 const layoutKey = 'pd.dashboard.layout';
 const charts =
   '.trend,.ranks,.candles,.ibars,.marketFrame,.heatmap,.rollChart,.allocChart,.reportLine,.candlebook,.yearmap,.falls,.treemap,.plates';

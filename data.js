@@ -15,9 +15,9 @@ import {
   prior,
   blank,
   same,
-} from './model.js?v=split1';
+} from './model.js?v=tpt1';
 import { modal, btn, icon, notify, fail, e, $, close } from './ui.js';
-import { pair } from './views.js?v=refine';
+import { pair } from './views.js?v=tpt1';
 let candidate = null;
 const local = () => {
   if (demo) throw Error('Open My desk to use this feature.');

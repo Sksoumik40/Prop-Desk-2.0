@@ -1,6 +1,8 @@
-import { lookupPlan } from './plans.js?v=split1';
+import { lookupPlan } from './plans.js?v=tpt1';
 import { e } from './ui.js';
+import {guide} from './tpt.js';
 const firms = [
+  [/^(takeprofittrader|tpt)$/, 'TPT', '#d9afcc','takeprofittraderhelp.zendesk.com'],
   [/^ftmo/, 'FF', '#edb88e', 'ftmo.com/en/futures/trading-objectives-and-rules/'],
   [/^lucid/, 'LT', '#9ecaf1', 'support.lucidtrading.com'],
   [/^myfundedfut|^mff/, 'MFFU', '#a3d9bf', 'myfundedfutures.com/plans/rapid-eod'],
@@ -39,6 +41,7 @@ export function rules(a) {
     const targets = [5, 6, 7].map((p) => (size * p) / 100);
     return `<p>Miami V3 · Static drawdown $${dd} · Selectable targets ${targets.map((t) => '$' + t).join(' / ')}. ${targets.includes(a.target) && a.dd === dd ? '' : 'Saved terms differ. Check the plan version before editing.'} <a href="https://help.tradeify.co/en/articles/19156355-miami-plan-v3-customize-your-account" target="_blank" rel="noopener noreferrer">Miami rules ↗</a></p>`;
   }
+  if(code==='TPT'&&a.stage!=='failed')return guide(a,lookupPlan({...a,firm:'Take Profit Trader'}));
   let ref;
   if (
     size === 50000 &&

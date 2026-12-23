@@ -12,9 +12,9 @@ import {
   stages,
   kinds,
   deductions,
-} from './model.js?v=split1';
+} from './model.js?v=tpt1';
 import { e, modal, btn } from './ui.js';
-import { badge } from './firms.js?v=split1';
+import { badge } from './firms.js?v=tpt1';
 const pct = (a, b) => (b ? ((a * 100) / b).toFixed(1) + '%' : '—');
 const group = (rows, key) => {
   let m = new Map();

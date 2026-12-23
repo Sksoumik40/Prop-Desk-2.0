@@ -1,8 +1,8 @@
-import { planForm } from './plans.js?v=split1';
-import { badge, rules } from './firms.js?v=split1';
-import { db, types, day, stages, kinds, cats, paid, splitNet, fmt } from './model.js?v=split1';
+import { planForm } from './plans.js?v=tpt1';
+import { badge, rules } from './firms.js?v=tpt1';
+import { db, types, day, stages, kinds, cats, paid, splitNet, fmt } from './model.js?v=tpt1';
 import { $, btn, e, modal, notify } from './ui.js';
-import { account, linked } from './views.js?v=refine';
+import { account, linked } from './views.js?v=tpt1';
 const phaseOf = (a) =>
   a && ['eval', 'funded', 'live'].includes(a.stage) ? a.stage : a?.passed ? 'funded' : 'eval';
 const newId = (rows) => {
@@ -160,6 +160,7 @@ export function editor(k, index, link, done) {
       'Tradeify',
       'Apex Trader Funding',
       'Alpha Futures',
+      'Take Profit Trader',
       'MyFundedFutures',
       'FTMO Futures','MyFundedPerps','Vest Markets',
     ]),
@@ -203,7 +204,7 @@ export function editor(k, index, link, done) {
         db.payouts
           .filter((x) => String(x.acct) === controls.acct.value && Number.isFinite(x.splitPercent))
           .at(-1);
-      controls.splitPercent.value = prior?.splitPercent ?? selected?.defaultShare ?? 100;
+      controls.splitPercent.value = selected?.firm==='Take Profit Trader' ? (selected.stage==='live'?90:80) : prior?.splitPercent ?? selected?.defaultShare ?? 100;
       controls.splitPercent.dispatchEvent(new Event('input', { bubbles: true }));
     };
     controls.acct.addEventListener('change', share);
