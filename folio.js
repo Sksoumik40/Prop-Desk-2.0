@@ -421,56 +421,38 @@ function sheets(page) {
 function storyGroup(i, count) {
   return Math.min(Math.floor(i / 2), Math.max(0, Math.floor(count / 2) - 1));
 }
-function sharedLines(panels, page) {
-  const links = [];
-  for (let start = 0; start < panels.length - 1;) {
-    const end = start + (panels.length - start === 3 ? 3 : 2);
-    const members = panels.slice(start, end);
-    const group = storyGroup(start, panels.length);
-    const native = members.map((el) => el.querySelector('.focus .trend polyline'));
-    const source = native.find(Boolean);
-    const shape =
-      source?.getAttribute('points') ||
-      '210,112 300,44 390,112 300,180 210,112 265,112 300,44 335,112 300,180 265,112';
-    const caption = source
-      ? members[native.indexOf(source)].querySelector('.focus .scaleNote')?.textContent.split('·')[0].trim()
-      : '';
-    const name = {
-      home: 'Net cash',
-      performance: 'Prop profit',
-      analytics: 'Prop profit',
-      evals: 'Evaluation P&L',
-      funded: 'Funded P&L',
-      live: 'Live P&L',
-      money: 'Trading costs',
-      payouts: 'Payouts',
-      withdrawals: 'Withdrawals',
-    }[page];
-    function attach(el) {
-      const line = el.querySelector('.focus .trend polyline');
-      if (line?.getAttribute('points') === shape) return line;
-      const holder = document.createElement('div');
-      holder.className = 'linkedPlot';
-      const label = document.createElement('span');
-      label.textContent = source
-        ? ((native.indexOf(source) === 0 ? name : source.closest('section')?.querySelector('h3,h2')?.textContent) || caption || 'Trend') + ' · sheet ' + (start + native.indexOf(source) + 1)
-        : '';
-      holder.append(label);
-      holder.insertAdjacentHTML(
-        'beforeend',
-        '<svg aria-hidden="true" viewBox="0 0 600 230" preserveAspectRatio="none"><polyline fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>',
-      );
-      const copy = holder.querySelector('polyline');
-      copy.setAttribute('points', shape);
-      el.querySelector('h2').after(holder);
-      return copy;
-    }
-    const targets = members.map(attach);
-    if (start) links.push([attach(panels[start - 1]), targets[0], group]);
-    for (let i = 1; i < targets.length; i++) links.push([targets[i - 1], targets[i], group]);
-    start = end;
-  }
-  return links;
+function graphic(panel) {
+  const line = panel.querySelector('.focus .trend polyline');
+  if (line) return line;
+  const arc = panel.querySelector('.gauge:not(.turned) .dial .arc');
+  if (arc && parseFloat(arc.getAttribute('stroke-dasharray')) > 0) return arc;
+  return [...panel.querySelectorAll('.ranks i')]
+    .filter((bar) => {
+      const r = bar.getBoundingClientRect(),
+        box = bar.closest('.ranks').getBoundingClientRect();
+      return r.width > 1 && r.top >= box.top && r.bottom <= box.bottom;
+    })
+    .sort((a, b) => b.offsetWidth - a.offsetWidth)[0];
+}
+function trace(el, inverse) {
+  const svg = el instanceof SVGGeometryElement;
+  const box = el.getBoundingClientRect();
+  const matrix = svg ? inverse.multiply(el.getScreenCTM()) : inverse;
+  const length = svg
+    ? el.getTotalLength() * (el.matches('.arc') ? parseFloat(el.getAttribute('stroke-dasharray')) / 100 : 1)
+    : box.width;
+  const path = Array.from({ length: 201 }, (_, i) => {
+    const x = (length * i) / 200;
+    return (svg ? el.getPointAtLength(x) : new DOMPoint(box.left + x, box.top + box.height / 2)).matrixTransform(
+      matrix,
+    );
+  });
+  const style = getComputedStyle(el);
+  return {
+    path,
+    color: svg ? style.stroke : style.backgroundColor,
+    width: svg ? parseFloat(style.strokeWidth) : box.height,
+  };
 }
 export function mount(page, label) {
   const main = document.querySelector('#main');
@@ -497,7 +479,7 @@ export function mount(page, label) {
  <footer><div>${cards.map((x, i) => `<button data-jump="${i}" aria-label="${x.title}"></button>`).join('')}</div><button id="explore"></button><span></span></footer></div></div>`;
     deck = main.querySelector('#deck');
     panels = [...deck.querySelectorAll('.leaf')];
-    points = sharedLines(panels, page);
+    points = panels.map(graphic);
     moving = null;
     deck.insertAdjacentHTML(
       'beforeend',
@@ -546,41 +528,39 @@ export function mount(page, label) {
     moving = null;
   }
   function travel(n, t) {
-    if (!t || reduced.matches) {
+    const a = points[n],
+      b = points[n + 1];
+    if (!a || !b || !t || reduced.matches) {
       flight.parentNode.style.display = 'none';
       moving = null;
       return;
     }
-    const [a, b, g] = points[n];
     if (moving?.a !== a) {
       flight.parentNode.style.display = 'block';
       const inverse = flight.parentNode.getScreenCTM().inverse();
-      const matrix = (line) => inverse.multiply(line.getScreenCTM());
-      const point = a.points.getItem(Math.floor((a.points.length - 1) * (g % 2 ? 0.38 : 0.62)));
-      flight.setAttribute('points', a.getAttribute('points'));
-      moving = {
-        a,
-        first: matrix(a),
-        last: matrix(b),
-        point,
-        w: deck.clientWidth,
-        h: deck.clientHeight,
-        color: getComputedStyle(a).stroke,
-        end: getComputedStyle(b).stroke,
-      };
+      moving = { a, from: trace(a, inverse), to: trace(b, inverse), w: deck.clientWidth, h: deck.clientHeight };
     }
-    const { first, last, point, w, h, color, end } = moving;
-    const mix = (x, y) => x + (y - x) * t;
+    const { from, to, w, h } = moving;
     const z = Math.sin(Math.PI * t) ** 2;
-    const sx = mix(first.a, last.a) * (1 - z) + (w / 95) * z;
-    const sy = mix(first.d, last.d) * (1 - z) + (h / 75) * z;
-    const u = point.matrixTransform(first),
-      v = point.matrixTransform(last);
-    const x = mix(u.x, v.x) * (1 - z) + w * 0.5 * z - sx * point.x;
-    const y = mix(u.y, v.y) * (1 - z) + h * 0.5 * z - sy * point.y;
-    flight.setAttribute('transform', 'matrix(' + [sx, 0, 0, sy, x, y].join(' ') + ')');
-    flight.style.stroke = 'color-mix(in srgb,' + color + ' ' + (100 - t * 100) + '%,' + end + ')';
-    flight.style.strokeWidth = 2 + 5 * z + 'px';
+    const mix = (a, b) => a + (b - a) * t;
+    const k = storyGroup(n, panels.length) % 2 ? 80 : 120;
+    const cx = mix(from.path[k].x, to.path[k].x),
+      cy = mix(from.path[k].y, to.path[k].y);
+    const scale = 1 + z * 4;
+    flight.setAttribute(
+      'points',
+      from.path
+        .map((p, i) => {
+          const q = to.path[i];
+          return [
+            (mix(p.x, q.x) - cx) * scale + cx * (1 - z) + w * 0.5 * z,
+            (mix(p.y, q.y) - cy) * scale + cy * (1 - z) + h * 0.5 * z,
+          ];
+        })
+        .join(' '),
+    );
+    flight.style.stroke = 'color-mix(in srgb,' + from.color + ' ' + (100 - t * 100) + '%,' + to.color + ')';
+    flight.style.strokeWidth = mix(from.width, to.width) + 4 * z + 'px';
     a.style.opacity = b.style.opacity = '0';
   }
   const sat = (x) => Math.max(0, Math.min(1, x)),
@@ -594,10 +574,10 @@ export function mount(page, label) {
     index = Math.round(pos);
     positions.set(page, index);
     document.body.style.setProperty('--gem', (page === 'home' && index === 0 ? 0.76 : 0.14) * (1 - depth));
-    for (const [a, b] of points) a.style.opacity = b.style.opacity = '';
+    for (const a of points) if (a) a.style.opacity = '';
     panels.forEach((el, j) => {
       const distance = Math.abs(n + q - j);
-      const alpha = 1 - ease(sat(distance / 0.38));
+      const alpha = 1 - ease(sat(distance / (points[n] && points[n + 1]?.isConnected ? 0.38 : 1)));
       el.inert = j !== index;
       el.style.visibility = alpha ? 'visible' : 'hidden';
       el.style.opacity = alpha;
@@ -618,6 +598,7 @@ export function mount(page, label) {
   function jump(i) {
     if (scrolling || i === pos || i < 0 || i >= cards.length) return;
     moving = null;
+    points = panels.map(graphic);
     const start = performance.now(),
       from = pos;
     function tick(now) {
