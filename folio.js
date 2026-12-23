@@ -532,12 +532,13 @@ export function mount(page, label) {
       }
       f.dataset.storyFocus = '';
       const r = f.getBoundingClientRect(),
-        d = el.getBoundingClientRect();
-      const x = (r.left - d.left + r.width / 2) / d.width,
-        y = (r.top - d.top + r.height / 2) / d.height;
+        d = deck.getBoundingClientRect();
+      const x = (r.left + r.width / 2 - d.left) / d.width,
+        y = (r.top + r.height / 2 - d.top) / d.height;
+      f.style.transform = 'none';
+      f.style.transformOrigin = 'center center';
       el.style.transform = old;
-      el.style.transformOrigin = x * 100 + '% ' + y * 100 + '%';
-      return { x, y };
+      return { x, y, element: f };
     });
   }
   const sat = (x) => Math.max(0, Math.min(1, x)),
@@ -551,22 +552,22 @@ export function mount(page, label) {
     index = Math.round(pos);
     positions.set(page, index);
     document.body.style.setProperty('--gem', (page === 'home' && index === 0 ? 0.76 : 0.14) * (1 - depth));
+    const deckBox = deck.getBoundingClientRect();
     panels.forEach((el, j) => {
-      const dist = Math.abs(n + q - j),
-        alpha = 1 - ease(sat((dist - 0.16) / 0.43));
+      const alpha = j === n ? 1 - q : j === n + 1 ? q : j === index ? 1 : 0;
       el.inert = j !== index;
-      el.style.visibility = alpha ? 'visible' : 'hidden';
+      el.style.visibility = alpha > 0.001 ? 'visible' : 'hidden';
       el.style.opacity = alpha;
-      if (!alpha || reduced.matches) return;
-      const { x, y } = points[j];
-      el.style.transform =
-        'translate(' +
-        (0.5 - x) * depth * 100 +
-        '%,' +
-        (0.5 - y) * depth * 100 +
-        '%) scale(' +
-        (1 + depth * 1.85) +
-        ')';
+      el.style.transform = 'none';
+      const point = points[j];
+      if (!point) return;
+      if (reduced.matches || depth < 0.001) {
+        point.element.style.transform = 'none';
+        return;
+      }
+      const dx = deckBox.width * (0.5 - point.x) * depth;
+      const dy = deckBox.height * (0.5 - point.y) * depth;
+      point.element.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + (1 + depth * 2.1) + ')';
     });
     deck.querySelectorAll('[data-jump]').forEach((b, k) => b.classList.toggle('here', index === k));
     const end = index === cards.length - 1;
