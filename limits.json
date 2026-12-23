@@ -1,6 +1,51 @@
 {
-  "date": "2026-12-22",
+  "date": "2026-12-23",
   "rows": {
+    "Take Profit Trader|Classic|25K": [
+      1500,
+      1000,
+      50
+    ],
+    "Take Profit Trader|Intraday|25K": [
+      1500,
+      1000,
+      50
+    ],
+    "Take Profit Trader|EOD|25K": [
+      1500,
+      1000,
+      50
+    ],
+    "Take Profit Trader|Classic|50K": [
+      3000,
+      2000,
+      50
+    ],
+    "Take Profit Trader|Intraday|50K": [
+      3000,
+      2000,
+      50
+    ],
+    "Take Profit Trader|EOD|50K": [
+      3000,
+      2000,
+      50
+    ],
+    "Take Profit Trader|Classic|150K": [
+      9000,
+      4500,
+      50
+    ],
+    "Take Profit Trader|Intraday|150K": [
+      9000,
+      4500,
+      50
+    ],
+    "Take Profit Trader|EOD|150K": [
+      9000,
+      4500,
+      50
+    ],
     "Topstep|Trading Combine|50K": [
       3000,
       2000,
