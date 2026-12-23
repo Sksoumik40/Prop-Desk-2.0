@@ -416,30 +416,61 @@ function sheets(page) {
     const keys = groups[page]?.[i];
     if (keys?.length) x.content += links(keys);
   });
-  const visualRows = () => {
-    if (page === 'home') return c;
-    if (page === 'accounts') {
-      const ids = new Set(a.filter(active).map((x) => String(x.id)));
-      return l.filter((x) => ids.has(String(x.acct)));
-    }
-    if (['evals', 'funded', 'live'].includes(page))
-      return l.filter((x) => x.phase === (page === 'evals' ? 'eval' : page));
-    if (page === 'money') return m;
-    if (page === 'payouts') return p;
-    if (page === 'withdrawals') return w;
-    return combined();
-  };
-  const rows = visualRows();
-  list.forEach((x) => {
-    if (!x.content.includes('class=\"trend\"') && rows.length)
-      x.content += '<div class=\"handoffTrace\" aria-hidden=\"true\">' + plot(rows, true) + '</div>';
-  });
   return list;
 }
-function storyGroup(index, count) {
-  if (count === 3) return 0;
-  if (count >= 5 && count % 2 === 1) return index < 2 ? 0 : 1;
-  return Math.floor(index / 2);
+function storyGroup(i, count) {
+  return Math.min(Math.floor(i / 2), Math.max(0, Math.floor(count / 2) - 1));
+}
+function sharedLines(panels, page) {
+  const links = [];
+  for (let start = 0; start < panels.length - 1;) {
+    const end = start + (panels.length - start === 3 ? 3 : 2);
+    const members = panels.slice(start, end);
+    const group = storyGroup(start, panels.length);
+    const native = members.map((el) => el.querySelector('.focus .trend polyline'));
+    const source = native.find(Boolean);
+    const shape =
+      source?.getAttribute('points') ||
+      '210,112 300,44 390,112 300,180 210,112 265,112 300,44 335,112 300,180 265,112';
+    const caption = source
+      ? members[native.indexOf(source)].querySelector('.focus .scaleNote')?.textContent.split('·')[0].trim()
+      : '';
+    const name = {
+      home: 'Net cash',
+      performance: 'Prop profit',
+      analytics: 'Prop profit',
+      evals: 'Evaluation P&L',
+      funded: 'Funded P&L',
+      live: 'Live P&L',
+      money: 'Trading costs',
+      payouts: 'Payouts',
+      withdrawals: 'Withdrawals',
+    }[page];
+    function attach(el) {
+      const line = el.querySelector('.focus .trend polyline');
+      if (line?.getAttribute('points') === shape) return line;
+      const holder = document.createElement('div');
+      holder.className = 'linkedPlot';
+      const label = document.createElement('span');
+      label.textContent = source
+        ? ((native.indexOf(source) === 0 ? name : source.closest('section')?.querySelector('h3,h2')?.textContent) || caption || 'Trend') + ' · sheet ' + (start + native.indexOf(source) + 1)
+        : '';
+      holder.append(label);
+      holder.insertAdjacentHTML(
+        'beforeend',
+        '<svg aria-hidden="true" viewBox="0 0 600 230" preserveAspectRatio="none"><polyline fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>',
+      );
+      const copy = holder.querySelector('polyline');
+      copy.setAttribute('points', shape);
+      el.querySelector('h2').after(holder);
+      return copy;
+    }
+    const targets = members.map(attach);
+    if (start) links.push([attach(panels[start - 1]), targets[0], group]);
+    for (let i = 1; i < targets.length; i++) links.push([targets[i - 1], targets[i], group]);
+    start = end;
+  }
+  return links;
 }
 export function mount(page, label) {
   const main = document.querySelector('#main');
@@ -452,6 +483,8 @@ export function mount(page, label) {
     index = positions.get(page) || 0,
     frame,
     points,
+    flight,
+    moving,
     scrolling,
     pos = index;
   function render() {
@@ -464,6 +497,13 @@ export function mount(page, label) {
  <footer><div>${cards.map((x, i) => `<button data-jump="${i}" aria-label="${x.title}"></button>`).join('')}</div><button id="explore"></button><span></span></footer></div></div>`;
     deck = main.querySelector('#deck');
     panels = [...deck.querySelectorAll('.leaf')];
+    points = sharedLines(panels, page);
+    moving = null;
+    deck.insertAdjacentHTML(
+      'beforeend',
+      '<svg class="flight" aria-hidden="true"><polyline fill="none" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>',
+    );
+    flight = deck.querySelector('.flight polyline');
     for (const panel of panels) {
       const period = panel.querySelector('.period');
       if (period)
@@ -503,76 +543,45 @@ export function mount(page, label) {
   function measure() {
     step = innerHeight;
     main.firstChild.style.height = '100dvh';
-    points = panels.map((el, i) => {
-      const old = el.style.transform;
-      el.style.transform = 'none';
-      const pageTargets = {
-        home: [
-          ['.cover .focus .trend polyline', '.cover .focus .trend'],
-          ['.focus .trend polyline', '.focus .trend', '.calendar'],
-          ['.mini .trend polyline', '.mini .trend', '.mini > div'],
-        ],
-        accounts: [
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-        ],
-        evals: [
-          ['.gaugegrid .gauge:first-child'],
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-        ],
-        funded: [
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-        ],
-        live: [
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-        ],
-        money: [
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-        ],
-        payouts: [
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-        ],
-        withdrawals: [
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-        ],
-        performance: [
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-        ],
-        analytics: [
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
-        ],
+    moving = null;
+  }
+  function travel(n, t) {
+    if (!t || reduced.matches) {
+      flight.parentNode.style.display = 'none';
+      moving = null;
+      return;
+    }
+    const [a, b, g] = points[n];
+    if (moving?.a !== a) {
+      flight.parentNode.style.display = 'block';
+      const inverse = flight.parentNode.getScreenCTM().inverse();
+      const matrix = (line) => inverse.multiply(line.getScreenCTM());
+      const point = a.points.getItem(Math.floor((a.points.length - 1) * (g % 2 ? 0.38 : 0.62)));
+      flight.setAttribute('points', a.getAttribute('points'));
+      moving = {
+        a,
+        first: matrix(a),
+        last: matrix(b),
+        point,
+        w: deck.clientWidth,
+        h: deck.clientHeight,
+        color: getComputedStyle(a).stroke,
+        end: getComputedStyle(b).stroke,
       };
-      const choices = ['.trend polyline', '.handoffTrace polyline', ...(pageTargets[page]?.[i] || [])];
-      let f = choices.map((selector) => el.querySelector(selector)).find(Boolean);
-      if (!f)
-        f = el.querySelector(
-          '.handoffTrace polyline, .mini .trend polyline, .trend polyline, .focus .ranks i, .gauge .dial .arc, .mini > div, .gauge, .heatmap > div',
-        );
-      if (!f) {
-        f = document.createElement('span');
-        f.className = 'story-object';
-        f.setAttribute('aria-hidden', 'true');
-        el.append(f);
-      }
-      f.dataset.storyFocus = '';
-      const r = f.getBoundingClientRect(),
-        d = deck.getBoundingClientRect();
-      const x = (r.left + r.width / 2 - d.left) / d.width,
-        y = (r.top + r.height / 2 - d.top) / d.height;
-      f.style.transform = 'none';
-      f.style.transformOrigin = 'center center';
-      el.style.transform = old;
-      return { x, y, element: f };
-    });
+    }
+    const { first, last, point, w, h, color, end } = moving;
+    const mix = (x, y) => x + (y - x) * t;
+    const z = Math.sin(Math.PI * t) ** 2;
+    const sx = mix(first.a, last.a) * (1 - z) + (w / 95) * z;
+    const sy = mix(first.d, last.d) * (1 - z) + (h / 75) * z;
+    const u = point.matrixTransform(first),
+      v = point.matrixTransform(last);
+    const x = mix(u.x, v.x) * (1 - z) + w * 0.5 * z - sx * point.x;
+    const y = mix(u.y, v.y) * (1 - z) + h * 0.5 * z - sy * point.y;
+    flight.setAttribute('transform', 'matrix(' + [sx, 0, 0, sy, x, y].join(' ') + ')');
+    flight.style.stroke = 'color-mix(in srgb,' + color + ' ' + (100 - t * 100) + '%,' + end + ')';
+    flight.style.strokeWidth = 2 + 5 * z + 'px';
+    a.style.opacity = b.style.opacity = '0';
   }
   const sat = (x) => Math.max(0, Math.min(1, x)),
     ease = (x) => x * x * (3 - 2 * x);
@@ -585,23 +594,15 @@ export function mount(page, label) {
     index = Math.round(pos);
     positions.set(page, index);
     document.body.style.setProperty('--gem', (page === 'home' && index === 0 ? 0.76 : 0.14) * (1 - depth));
-    const deckBox = deck.getBoundingClientRect();
+    for (const [a, b] of points) a.style.opacity = b.style.opacity = '';
     panels.forEach((el, j) => {
-      const alpha = j === n ? 1 - q : j === n + 1 ? q : j === index ? 1 : 0;
+      const distance = Math.abs(n + q - j);
+      const alpha = 1 - ease(sat(distance / 0.38));
       el.inert = j !== index;
-      el.style.visibility = alpha > 0.001 ? 'visible' : 'hidden';
+      el.style.visibility = alpha ? 'visible' : 'hidden';
       el.style.opacity = alpha;
-      el.style.transform = 'none';
-      const point = points[j];
-      if (!point) return;
-      if (reduced.matches || depth < 0.001) {
-        point.element.style.transform = 'none';
-        return;
-      }
-      const dx = deckBox.width * (0.5 - point.x) * depth;
-      const dy = deckBox.height * (0.5 - point.y) * depth;
-      point.element.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + (1 + depth * 2.1) + ')';
     });
+    travel(n, q);
     deck.querySelectorAll('[data-jump]').forEach((b, k) => b.classList.toggle('here', index === k));
     const end = index === cards.length - 1;
     deck.querySelector('#explore').textContent = end ? '↑ Back to start' : '↓ Scroll to explore';
@@ -616,10 +617,11 @@ export function mount(page, label) {
   }
   function jump(i) {
     if (scrolling || i === pos || i < 0 || i >= cards.length) return;
+    moving = null;
     const start = performance.now(),
       from = pos;
     function tick(now) {
-      const f = reduced.matches ? 1 : sat((now - start) / 880);
+      const f = reduced.matches ? 1 : sat((now - start) / (1050 * Math.abs(i - from)));
       pos = from + (i - from) * f;
       draw();
       if (f < 1) scrolling = requestAnimationFrame(tick);
