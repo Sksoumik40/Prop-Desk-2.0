@@ -423,16 +423,14 @@ function storyGroup(i, count) {
 }
 function graphic(panel) {
   const line = panel.querySelector('.focus .trend polyline');
-  if (line) return line;
-  const arc = panel.querySelector('.gauge:not(.turned) .dial .arc');
-  if (arc && parseFloat(arc.getAttribute('stroke-dasharray')) > 0) return arc;
-  return [...panel.querySelectorAll('.ranks i')]
-    .filter((bar) => {
-      const r = bar.getBoundingClientRect(),
-        box = bar.closest('.ranks').getBoundingClientRect();
-      return r.width > 1 && r.top >= box.top && r.bottom <= box.bottom;
-    })
-    .sort((a, b) => b.offsetWidth - a.offsetWidth)[0];
+  if (line && line.getBoundingClientRect().width) return [line];
+  return [...panel.querySelectorAll('.gauge:not(.turned) .dial .arc, .ranks i')].filter((el) => {
+    const arc = el.matches('.arc');
+    if (arc && !(parseFloat(el.getAttribute('stroke-dasharray')) > 0)) return false;
+    const r = el.getBoundingClientRect(),
+      box = el.closest('.gaugegrid,.ranks').getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
+  });
 }
 function trace(el, inverse) {
   const svg = el instanceof SVGGeometryElement;
@@ -451,7 +449,9 @@ function trace(el, inverse) {
   return {
     path,
     color: svg ? style.stroke : style.backgroundColor,
-    width: svg ? parseFloat(style.strokeWidth) : box.height,
+    width: svg
+      ? parseFloat(style.strokeWidth) * (el.matches('.arc') ? Math.hypot(matrix.a, matrix.b) : 1)
+      : box.height,
   };
 }
 export function mount(page, label) {
@@ -530,38 +530,60 @@ export function mount(page, label) {
   function travel(n, t) {
     const a = points[n],
       b = points[n + 1];
-    if (!a || !b || !t || reduced.matches) {
-      flight.parentNode.style.display = 'none';
+    const layer = flight.parentNode;
+    if (!a?.length || !b?.length || !t || reduced.matches) {
+      layer.style.display = 'none';
       moving = null;
       return;
     }
     if (moving?.a !== a) {
-      flight.parentNode.style.display = 'block';
-      const inverse = flight.parentNode.getScreenCTM().inverse();
-      moving = { a, from: trace(a, inverse), to: trace(b, inverse), w: deck.clientWidth, h: deck.clientHeight };
+      layer.style.display = 'block';
+      const inverse = layer.getScreenCTM().inverse();
+      const left = a.map((el) => trace(el, inverse)),
+        right = b.map((el) => trace(el, inverse));
+      const count = Math.max(left.length, right.length);
+      const strokes = Array.from({ length: count }, (_, i) => (i ? flight.cloneNode(false) : flight));
+      layer.replaceChildren(...strokes);
+      moving = { a, left, right, strokes, w: deck.clientWidth, h: deck.clientHeight };
     }
-    const { from, to, w, h } = moving;
+    const { left, right, strokes, w, h } = moving;
     const z = Math.sin(Math.PI * t) ** 2;
-    const mix = (a, b) => a + (b - a) * t;
+    const blend = (x, y, u) => x + (y - x) * u;
     const k = storyGroup(n, panels.length) % 2 ? 80 : 120;
-    const cx = mix(from.path[k].x, to.path[k].x),
-      cy = mix(from.path[k].y, to.path[k].y);
-    const scale = 1 + z * 4;
-    flight.setAttribute(
-      'points',
-      from.path
-        .map((p, i) => {
-          const q = to.path[i];
-          return [
-            (mix(p.x, q.x) - cx) * scale + cx * (1 - z) + w * 0.5 * z,
-            (mix(p.y, q.y) - cy) * scale + cy * (1 - z) + h * 0.5 * z,
-          ];
-        })
-        .join(' '),
-    );
-    flight.style.stroke = 'color-mix(in srgb,' + from.color + ' ' + (100 - t * 100) + '%,' + to.color + ')';
-    flight.style.strokeWidth = mix(from.width, to.width) + 4 * z + 'px';
-    a.style.opacity = b.style.opacity = '0';
+    // Collapse each fan onto its first real stroke before the central zoom.
+    const merge = ease(sat(t / 0.46)),
+      split = ease(sat((t - 0.54) / 0.46));
+    const u = left.length > 1 && right.length === 1 ? merge : left.length === 1 && right.length > 1 ? split : t;
+    for (let j = 0; j < strokes.length; j++) {
+      const path = strokes[j],
+        from = left[j % left.length],
+        to = right[j % right.length];
+      const f = left.length === 1 ? 0 : merge,
+        g = right.length === 1 ? 0 : 1 - split;
+      const mix = (x, y, l, r) => blend(blend(x, l, f), blend(y, r, g), u);
+      const opacity = j === 0 ? 1 : Math.max(left.length > j ? 1 - merge : 0, right.length > j ? split : 0);
+      path.style.opacity = opacity ? Math.pow(opacity, 0.35) : 0;
+      if (!opacity) continue;
+      const x = (i) => mix(from.path[i].x, to.path[i].x, left[0].path[i].x, right[0].path[i].x);
+      const y = (i) => mix(from.path[i].y, to.path[i].y, left[0].path[i].y, right[0].path[i].y);
+      const cx = x(k),
+        cy = y(k),
+        scale = 1 + z * 3;
+      path.setAttribute(
+        'points',
+        from.path
+          .map(
+            (_, i) =>
+              ((x(i) - cx) * scale + cx * (1 - z) + w * 0.5 * z).toFixed(2) +
+              ',' +
+              ((y(i) - cy) * scale + cy * (1 - z) + h * 0.5 * z).toFixed(2),
+          )
+          .join(' '),
+      );
+      path.style.stroke = 'color-mix(in srgb,' + from.color + ' ' + (100 - u * 100) + '%,' + to.color + ')';
+      path.style.strokeWidth = mix(from.width, to.width, left[0].width, right[0].width) + 4 * z + 'px';
+    }
+    for (const el of [...a, ...b]) el.style.opacity = '0';
   }
   const sat = (x) => Math.max(0, Math.min(1, x)),
     ease = (x) => x * x * (3 - 2 * x);
@@ -574,10 +596,10 @@ export function mount(page, label) {
     index = Math.round(pos);
     positions.set(page, index);
     document.body.style.setProperty('--gem', (page === 'home' && index === 0 ? 0.76 : 0.14) * (1 - depth));
-    for (const a of points) if (a) a.style.opacity = '';
+    for (const a of points.flat()) a.style.opacity = '';
     panels.forEach((el, j) => {
       const distance = Math.abs(n + q - j);
-      const alpha = 1 - ease(sat(distance / (points[n] && points[n + 1]?.isConnected ? 0.38 : 1)));
+      const alpha = 1 - ease(sat(distance / (points[n]?.length && points[n + 1]?.length ? 0.38 : 1)));
       el.inert = j !== index || q > 0;
       el.style.visibility = alpha ? 'visible' : 'hidden';
       el.style.opacity = alpha;
@@ -598,11 +620,12 @@ export function mount(page, label) {
   function jump(i) {
     if (scrolling || i === pos || i < 0 || i >= cards.length) return;
     moving = null;
+    for (const mark of deck.querySelectorAll(".ranks i,.trend polyline")) for (const animation of mark.getAnimations()) if (["grow","drawLine"].includes(animation.animationName)) animation.finish();
     points = panels.map(graphic);
     const start = performance.now(),
       from = pos;
     function tick(now) {
-      const f = reduced.matches ? 1 : sat((now - start) / (1050 * Math.abs(i - from)));
+      const f = reduced.matches ? 1 : sat((now - start) / (1180 * Math.abs(i - from)));
       pos = from + (i - from) * f;
       draw();
       if (f < 1) scrolling = requestAnimationFrame(tick);
@@ -671,7 +694,7 @@ export function mount(page, label) {
   }
   main.addEventListener('wheel', wheel, { passive: false });
   function click(ev) {
-    if(scrolling && ev.target.closest('.leaf'))return;
+    if (scrolling && ev.target.closest('.leaf')) return;
     const b = ev.target.closest('button');
     if (!b) return;
     if (b.dataset.span) {

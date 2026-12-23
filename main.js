@@ -1,4 +1,4 @@
-import './enhance.js?v=layout8';
+import './enhance.js?v=fan9';
 import { reports, review } from './reports.js?v=split2';
 import { preferences, briefing, rail, setup, celebrate } from './appearance.js?v=refine';
 import { markets } from './market.js?v=refine';
@@ -7,7 +7,7 @@ import { snapshots } from './model.js?v=split1';
 import { extras } from './intelligence.js?v=refine';
 import './controls.js?v=split1';
 import { risk } from './model.js?v=split1';
-import { mount } from './folio.js?v=layout8';
+import { mount } from './folio.js?v=fan9';
 import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=split1';
 import { $, e, icon, btn, tool, modal, close, notify, fail } from './ui.js';
 
