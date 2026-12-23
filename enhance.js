@@ -177,6 +177,21 @@ function update() {
       plot.before(btn);
       return;
     }
+    if(plot.parentElement.matches('.focus')){
+      const host=plot.parentElement
+      const bar=host.querySelector(':scope > .quick') || host.querySelector(':scope > .period')
+      if(bar){
+        btn.classList.add('inlineExpand')
+        bar.append(btn)
+        return
+      }
+      const tools=document.createElement('div')
+      tools.className='plotActions'
+      btn.classList.add('inlineExpand')
+      tools.append(btn)
+      plot.before(tools)
+      return
+    }
     plot.parentElement.classList.add('plotHost');
     plot.before(btn);
   });

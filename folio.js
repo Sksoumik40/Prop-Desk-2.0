@@ -270,7 +270,7 @@ function sheets(page) {
           .join('') +
         '</select>',
     );
-    breakdown('Monthly cash flow', c, (x) => x.date.slice(0, 7));
+    breakdown('Monthly cash flow', c, (x) => x.date.slice(0, 7), 'Net cash after withdrawals');
   } else if (page === 'accounts') {
     counts('Active accounts', a.filter(active));
     counts('All accounts', a);
@@ -578,7 +578,7 @@ export function mount(page, label) {
     panels.forEach((el, j) => {
       const distance = Math.abs(n + q - j);
       const alpha = 1 - ease(sat(distance / (points[n] && points[n + 1]?.isConnected ? 0.38 : 1)));
-      el.inert = j !== index;
+      el.inert = j !== index || q > 0;
       el.style.visibility = alpha ? 'visible' : 'hidden';
       el.style.opacity = alpha;
     });
@@ -671,6 +671,7 @@ export function mount(page, label) {
   }
   main.addEventListener('wheel', wheel, { passive: false });
   function click(ev) {
+    if(scrolling && ev.target.closest('.leaf'))return;
     const b = ev.target.closest('button');
     if (!b) return;
     if (b.dataset.span) {
@@ -732,7 +733,7 @@ export function mount(page, label) {
     measure();
     schedule();
   });
-  observer.observe(deck);
+  observer.observe(main);
   const listeners = [
     [main, 'touchstart', startTouch],
     [main, 'touchend', endTouch],

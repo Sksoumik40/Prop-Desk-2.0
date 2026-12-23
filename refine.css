@@ -420,3 +420,20 @@ body .welcome {
   overflow: hidden;
   z-index: 6;
 }
+#deck .focus button.inlineExpand{position:static;flex:none;width:24px;height:24px;font:16px Arial;line-height:1;padding:0;display:grid;place-items:center;border-radius:6px;color:var(--dim);background:var(--wash);border:1px solid var(--hair)}
+#deck .focus button.inlineExpand:hover{color:var(--ink);border-color:var(--gold)}
+.plotActions{display:flex;justify-content:flex-end}
+#sidebar #head{overflow-x:hidden;overscroll-behavior:contain}
+#sidebar #primary button,#sidebar .commands button{min-width:0;white-space:normal}
+#deck .period input[type=date]{min-width:0;max-width:120px}
+#deck .mini input[type=date]::-webkit-calendar-picker-indicator{display:none}
+#deck .mini .period{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto}
+#deck .mini .period input[type=date]{width:100%;max-width:none;text-align:center}
+#deck .focus>.period{flex-wrap:wrap;justify-content:center}
+#deck .focus>.quick{margin:0;align-items:center}
+@media(max-height:760px){
+#deck .leaf .fsplit,#deck .duo{margin-block:1.5vh}
+#deck .focus{gap:6px}
+#deck .deskTools{margin:5px 0}
+#deck .leaf h2{padding-bottom:6px}
+}
