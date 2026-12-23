@@ -416,7 +416,30 @@ function sheets(page) {
     const keys = groups[page]?.[i];
     if (keys?.length) x.content += links(keys);
   });
+  const visualRows = () => {
+    if (page === 'home') return c;
+    if (page === 'accounts') {
+      const ids = new Set(a.filter(active).map((x) => String(x.id)));
+      return l.filter((x) => ids.has(String(x.acct)));
+    }
+    if (['evals', 'funded', 'live'].includes(page))
+      return l.filter((x) => x.phase === (page === 'evals' ? 'eval' : page));
+    if (page === 'money') return m;
+    if (page === 'payouts') return p;
+    if (page === 'withdrawals') return w;
+    return combined();
+  };
+  const rows = visualRows();
+  list.forEach((x) => {
+    if (!x.content.includes('class=\"trend\"') && rows.length)
+      x.content += '<div class=\"handoffTrace\" aria-hidden=\"true\">' + plot(rows, true) + '</div>';
+  });
   return list;
+}
+function storyGroup(index, count) {
+  if (count === 3) return 0;
+  if (count >= 5 && count % 2 === 1) return index < 2 ? 0 : 1;
+  return Math.floor(index / 2);
 }
 export function mount(page, label) {
   const main = document.querySelector('#main');
@@ -437,7 +460,7 @@ export function mount(page, label) {
     cards = sheets(page);
     pos = index = Math.min(index, cards.length - 1);
     main.innerHTML = `<div id="book"><div id="deck"><header><span>${demo ? 'DEMO · ' : ''}${e(label)}</span>${page === 'home' ? btn('data', 'Data & backups', 'database') : btn('manage', 'Open workspace', 'arrow-up-right')}</header>
- ${cards.map(({ title, content, tag }) => `<section class="leaf ${tag}"><h2>${title}</h2>${content}</section>`).join('')}
+ ${cards.map(({ title, content, tag }, i) => `<section class="leaf ${tag}" data-story-group="${storyGroup(i, cards.length)}"><h2>${title}</h2>${content}</section>`).join('')}
  <footer><div>${cards.map((x, i) => `<button data-jump="${i}" aria-label="${x.title}"></button>`).join('')}</div><button id="explore"></button><span></span></footer></div></div>`;
     deck = main.querySelector('#deck');
     panels = [...deck.querySelectorAll('.leaf')];
@@ -484,46 +507,56 @@ export function mount(page, label) {
       const old = el.style.transform;
       el.style.transform = 'none';
       const pageTargets = {
-        home: [['.cover .focus .trend'], ['.focus .trend', '.calendar'], ['.mini > div']],
-        accounts: [
-          ['.focus .ranks i', '.focus .trend'],
-          ['.focus .ranks i', '.focus .trend'],
+        home: [
+          ['.cover .focus .trend polyline', '.cover .focus .trend'],
+          ['.focus .trend polyline', '.focus .trend', '.calendar'],
+          ['.mini .trend polyline', '.mini .trend', '.mini > div'],
         ],
-        evals: [['.gaugegrid .gauge:first-child'], ['.focus .ranks i', '.focus .trend']],
+        accounts: [
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
+        ],
+        evals: [
+          ['.gaugegrid .gauge:first-child'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
+        ],
         funded: [
-          ['.focus .ranks i', '.focus .trend'],
-          ['.focus .trend', '.focus .ranks i'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
         ],
         live: [
-          ['.focus .ranks i', '.focus .trend'],
-          ['.focus .trend', '.focus .ranks i'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
         ],
         money: [
-          ['.focus .trend', '.focus .ranks i'],
-          ['.focus .ranks i', '.focus .trend'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
         ],
         payouts: [
-          ['.focus .trend', '.focus .ranks i'],
-          ['.focus .ranks i', '.focus .trend'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
         ],
         withdrawals: [
-          ['.focus .trend', '.focus .ranks i'],
-          ['.focus .ranks i', '.focus .trend'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
         ],
         performance: [
-          ['.focus .trend', '.focus .ranks i'],
-          ['.focus .ranks i', '.focus .trend'],
-          ['.focus .trend', '.focus .ranks i'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
         ],
         analytics: [
-          ['.focus .trend', '.focus .ranks i'],
-          ['.focus .ranks i', '.focus .trend'],
-          ['.focus .trend', '.focus .ranks i'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
+          ['.focus .trend polyline', '.focus .ranks i', '.focus .trend'],
         ],
       };
-      const choices = pageTargets[page]?.[i] || [];
+      const choices = ['.trend polyline', '.handoffTrace polyline', ...(pageTargets[page]?.[i] || [])];
       let f = choices.map((selector) => el.querySelector(selector)).find(Boolean);
-      if (!f) f = el.querySelector('.mini > div, .gauge, .focus .trend, .focus .ranks i, .heatmap > div');
+      if (!f)
+        f = el.querySelector(
+          '.handoffTrace polyline, .mini .trend polyline, .trend polyline, .focus .ranks i, .gauge .dial .arc, .mini > div, .gauge, .heatmap > div',
+        );
       if (!f) {
         f = document.createElement('span');
         f.className = 'story-object';
