@@ -532,7 +532,7 @@ export function mount(page, label) {
       }
       f.dataset.storyFocus = '';
       const r = f.getBoundingClientRect(),
-        d = deck.getBoundingClientRect();
+        d = el.getBoundingClientRect();
       const x = (r.left - d.left + r.width / 2) / d.width,
         y = (r.top - d.top + r.height / 2) / d.height;
       el.style.transform = old;
