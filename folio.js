@@ -438,7 +438,6 @@ export function mount(page, label) {
     pos = index = Math.min(index, cards.length - 1);
     main.innerHTML = `<div id="book"><div id="deck"><header><span>${demo ? 'DEMO · ' : ''}${e(label)}</span>${page === 'home' ? btn('data', 'Data & backups', 'database') : btn('manage', 'Open workspace', 'arrow-up-right')}</header>
  ${cards.map(({ title, content, tag }) => `<section class="leaf ${tag}"><h2>${title}</h2>${content}</section>`).join('')}
- <svg class="bridge" viewBox="0 0 1000 500" preserveAspectRatio="none"><polyline stroke="currentColor" stroke-width="2" fill="none"/></svg>
  <footer><div>${cards.map((x, i) => `<button data-jump="${i}" aria-label="${x.title}"></button>`).join('')}</div><button id="explore"></button><span></span></footer></div></div>`;
     deck = main.querySelector('#deck');
     panels = [...deck.querySelectorAll('.leaf')];
@@ -481,22 +480,32 @@ export function mount(page, label) {
   function measure() {
     step = innerHeight;
     main.firstChild.style.height = '100dvh';
-    points = panels.map((el) => {
+    points = panels.map((el, i) => {
       const old = el.style.transform;
       el.style.transform = 'none';
-      const f = el.querySelector('.focus polyline,.focus .ranks i,.dial') || el.querySelector('.focus') || el,
-        r = f.getBoundingClientRect(),
+      const pageTargets = {
+        home: ['.cover .big', '.cover .focus .trend', '.cover .mini > div'],
+        accounts: ['.focus .ranks', '.focus .ranks'],
+        evals: ['.gaugegrid .gauge:first-child', '.focus .ranks'],
+        funded: ['.focus .ranks', '.focus .trend'],
+        live: ['.focus .ranks', '.focus .trend'],
+        money: ['.focus .trend', '.focus .ranks'],
+        payouts: ['.focus .trend', '.focus .ranks'],
+        withdrawals: ['.focus .trend', '.focus .ranks'],
+        performance: ['.focus .trend', '.focus .ranks', '.focus .trend'],
+        analytics: ['.focus .trend', '.focus .ranks', '.focus .trend'],
+      };
+      const selector = pageTargets[page]?.[i];
+      const target = selector ? el.querySelector(selector) : null;
+      const f = target || el.querySelector('h2') || el;
+      f.dataset.storyFocus = '';
+      const r = f.getBoundingClientRect(),
         d = deck.getBoundingClientRect();
       const x = (r.left - d.left + r.width / 2) / d.width,
         y = (r.top - d.top + r.height / 2) / d.height;
       el.style.transform = old;
       el.style.transformOrigin = x * 100 + '% ' + y * 100 + '%';
-      let raw = f.points
-        ? [...f.points].map((p) => p.y)
-        : f.matches('.dial')
-          ? Array.from({ length: 51 }, (_, k) => 205 - 120 * Math.sin((Math.PI * k) / 50))
-          : [140, 140];
-      return { x, y, raw };
+      return { x, y };
     });
   }
   const sat = (x) => Math.max(0, Math.min(1, x)),
@@ -527,23 +536,6 @@ export function mount(page, label) {
         (1 + depth * 1.85) +
         ')';
     });
-    const bridge = deck.querySelector('.bridge');
-    bridge.style.opacity = reduced.matches ? 0 : depth ** 2;
-    if (depth > 0.01 && !reduced.matches) {
-      const sample = (raw, f) => {
-        let v = f * (raw.length - 1),
-          k = Math.floor(v);
-        return raw[k] + ((raw[k + 1] ?? raw[k]) - raw[k]) * (v - k);
-      };
-      bridge.firstChild.setAttribute(
-        'points',
-        Array.from({ length: 101 }, (_, j) => {
-          const f = j / 100,
-            y = sample(points[n].raw, f) * (1 - q) + sample(points[n + 1].raw, f) * q;
-          return [j * 12 - 100, 250 + (y - 110) * 1.35 + 58 * Math.sin(f * 8 - q * 6)];
-        }).join(' '),
-      );
-    }
     deck.querySelectorAll('[data-jump]').forEach((b, k) => b.classList.toggle('here', index === k));
     const end = index === cards.length - 1;
     deck.querySelector('#explore').textContent = end ? '↑ Back to start' : '↓ Scroll to explore';
@@ -653,7 +645,7 @@ export function mount(page, label) {
       return;
     }
     if (b.matches('[data-jump]')) jump(+b.dataset.jump);
-    if (b.id === 'explore') jump((index + 1) % cards.length);
+    if (b.id === 'explore') jump(index === cards.length - 1 ? 0 : index + 1);
     if (b.hasAttribute('data-reset')) {
       rangeMap.delete(b.parentNode.dataset.key);
       render();

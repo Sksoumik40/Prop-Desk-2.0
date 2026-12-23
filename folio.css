@@ -46,20 +46,26 @@ body.reading #main {
 }
 #clocks {
   justify-content: space-between;
-  font: 10px DeskNumbers, Arial;
+  font:
+    10px DeskNumbers,
+    Arial;
   letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--dim);
 }
 #clocks b {
   display: block;
-  font: 13px DeskNumbers, 'Space Mono';
+  font:
+    13px DeskNumbers,
+    'Space Mono';
   color: var(--ink);
   letter-spacing: 0;
 }
 #sidebar #primary button,
 #sidebar .commands button {
-  font: clamp(13px, 1vw, 17px) DeskNumbers, Arial;
+  font:
+    clamp(13px, 1vw, 17px) DeskNumbers,
+    Arial;
   min-height: clamp(29px, 3.8vh, 46px);
   padding: 4px 10px;
   justify-content: flex-start;
@@ -133,7 +139,9 @@ body.reading #main {
   position: absolute;
   inset: 0 4.3% auto;
   height: 9%;
-  font: clamp(10px, 0.88vw, 15px) DeskNumbers, 'Space Mono';
+  font:
+    clamp(10px, 0.88vw, 15px) DeskNumbers,
+    'Space Mono';
   letter-spacing: 0.13em;
   text-transform: uppercase;
 }
@@ -211,7 +219,9 @@ body.reading #main {
 }
 #deck small,
 .mini button {
-  font: clamp(10px, 1cqw, 16px) DeskNumbers, Arial;
+  font:
+    clamp(10px, 1cqw, 16px) DeskNumbers,
+    Arial;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   justify-content: flex-start;
@@ -249,7 +259,9 @@ body.reading #main {
   display: flex;
   align-items: center;
   gap: 5px;
-  font: 12px DeskNumbers, Arial;
+  font:
+    12px DeskNumbers,
+    Arial;
   justify-content: flex-end;
 }
 .period input,
@@ -266,7 +278,9 @@ body.reading #main {
 .mini .period {
   justify-content: flex-start;
   gap: 2px;
-  font: clamp(9px, 0.84cqw, 13px) DeskNumbers, Arial;
+  font:
+    clamp(9px, 0.84cqw, 13px) DeskNumbers,
+    Arial;
 }
 .mini .period input {
   width: 44%;
@@ -352,16 +366,12 @@ body.reading #main {
   background: #e282822e;
 }
 #deck .fc small {
-  font: clamp(8px, 0.87cqw, 15px) DeskNumbers, Arial;
+  font:
+    clamp(8px, 0.87cqw, 15px) DeskNumbers,
+    Arial;
   letter-spacing: 0;
 }
-.bridge {
-  position: absolute;
-  pointer-events: none;
-  inset: 15% 0;
-  width: 100%;
-  height: 70%;
-}
+
 body .mobile-bar {
   background: #19191b;
 }
@@ -513,7 +523,9 @@ dialog h3 {
 #stream {
   background: #19191b;
   width: max-content;
-  font: 14px DeskNumbers, Arial;
+  font:
+    14px DeskNumbers,
+    Arial;
   padding: 4px;
   border: 1px solid var(--edge);
 }
