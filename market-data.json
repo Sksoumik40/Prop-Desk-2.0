@@ -89,6 +89,14 @@
       "actual": ""
     },
     {
+      "date": "2026-12-23T08:30:00-05:00",
+      "title": "Unemployment Claims",
+      "previous": "181K",
+      "forecast": "190K",
+      "impact": "Low",
+      "actual": ""
+    },
+    {
       "date": "2026-12-23T10:00:00-05:00",
       "title": "New Home Sales",
       "previous": "701K",
@@ -113,14 +121,6 @@
       "actual": ""
     },
     {
-      "date": "2026-12-24T08:30:00-05:00",
-      "title": "Unemployment Claims",
-      "previous": "181K",
-      "forecast": "190K",
-      "impact": "Low",
-      "actual": ""
-    },
-    {
       "date": "2026-12-25T08:00:00-05:00",
       "title": "Bank Holiday",
       "previous": "",
@@ -131,20 +131,20 @@
   ],
   "quotes": {
     "NQ": {
-      "last": 27681.5,
+      "last": 27913.75,
       "prev": 27814.5,
-      "at": 1798006948
+      "at": 1798040957
     },
     "ES": {
-      "last": 7367.25,
+      "last": 7392.5,
       "prev": 7383.5,
-      "at": 1798006942
+      "at": 1798040959
     },
     "GC": {
-      "last": 3607.7,
+      "last": 3595.5,
       "prev": 3607.300048828125,
-      "at": 1798006935
+      "at": 1798040956
     }
   },
-  "updated": "2026-12-23T06:32:32.586202+00:00"
+  "updated": "2026-12-23T15:59:20.946803+00:00"
 }
