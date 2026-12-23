@@ -1,7 +1,7 @@
 import { db, paid, fmt } from './model.js?v=split1';
 const layoutKey = 'pd.dashboard.layout';
 const charts =
-  '.trend,.ranks,.candles,.ibars,.dial,.marketFrame,.heatmap,.rollChart,.allocChart,.reportLine,.candlebook,.yearmap,.falls,.treemap,.plates';
+  '.trend,.ranks,.candles,.ibars,.marketFrame,.heatmap,.rollChart,.allocChart,.reportLine,.candlebook,.yearmap,.falls,.treemap,.plates';
 function expand(plot) {
   const d = document.createElement('dialog');
   d.className = 'plotView';

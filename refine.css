@@ -411,3 +411,26 @@ body .welcome {
   stroke-dasharray: 4 4;
   opacity: 0.48;
 }
+.story-object {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 46px;
+  height: 46px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid #c8ac795c;
+  background: linear-gradient(135deg, #e9d3a120, #657e7220 48%, #d8bc8230);
+  box-shadow:
+    inset 0 0 18px #c8ad7c16,
+    0 0 24px #c8ad7c14;
+  border-radius: 9px;
+  pointer-events: none;
+}
+.story-object:after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1px solid #d9c39838;
+  border-radius: 5px;
+  background: radial-gradient(circle at 32% 28%, #eee1bd33, transparent 58%);
+}

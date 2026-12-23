@@ -484,20 +484,52 @@ export function mount(page, label) {
       const old = el.style.transform;
       el.style.transform = 'none';
       const pageTargets = {
-        home: ['.cover .big', '.cover .focus .trend', '.cover .mini > div'],
-        accounts: ['.focus .ranks', '.focus .ranks'],
-        evals: ['.gaugegrid .gauge:first-child', '.focus .ranks'],
-        funded: ['.focus .ranks', '.focus .trend'],
-        live: ['.focus .ranks', '.focus .trend'],
-        money: ['.focus .trend', '.focus .ranks'],
-        payouts: ['.focus .trend', '.focus .ranks'],
-        withdrawals: ['.focus .trend', '.focus .ranks'],
-        performance: ['.focus .trend', '.focus .ranks', '.focus .trend'],
-        analytics: ['.focus .trend', '.focus .ranks', '.focus .trend'],
+        home: [['.cover .focus .trend'], ['.focus .trend', '.calendar'], ['.mini > div']],
+        accounts: [
+          ['.focus .ranks i', '.focus .trend'],
+          ['.focus .ranks i', '.focus .trend'],
+        ],
+        evals: [['.gaugegrid .gauge:first-child'], ['.focus .ranks i', '.focus .trend']],
+        funded: [
+          ['.focus .ranks i', '.focus .trend'],
+          ['.focus .trend', '.focus .ranks i'],
+        ],
+        live: [
+          ['.focus .ranks i', '.focus .trend'],
+          ['.focus .trend', '.focus .ranks i'],
+        ],
+        money: [
+          ['.focus .trend', '.focus .ranks i'],
+          ['.focus .ranks i', '.focus .trend'],
+        ],
+        payouts: [
+          ['.focus .trend', '.focus .ranks i'],
+          ['.focus .ranks i', '.focus .trend'],
+        ],
+        withdrawals: [
+          ['.focus .trend', '.focus .ranks i'],
+          ['.focus .ranks i', '.focus .trend'],
+        ],
+        performance: [
+          ['.focus .trend', '.focus .ranks i'],
+          ['.focus .ranks i', '.focus .trend'],
+          ['.focus .trend', '.focus .ranks i'],
+        ],
+        analytics: [
+          ['.focus .trend', '.focus .ranks i'],
+          ['.focus .ranks i', '.focus .trend'],
+          ['.focus .trend', '.focus .ranks i'],
+        ],
       };
-      const selector = pageTargets[page]?.[i];
-      const target = selector ? el.querySelector(selector) : null;
-      const f = target || el.querySelector('h2') || el;
+      const choices = pageTargets[page]?.[i] || [];
+      let f = choices.map((selector) => el.querySelector(selector)).find(Boolean);
+      if (!f) f = el.querySelector('.mini > div, .gauge, .focus .trend, .focus .ranks i, .heatmap > div');
+      if (!f) {
+        f = document.createElement('span');
+        f.className = 'story-object';
+        f.setAttribute('aria-hidden', 'true');
+        el.append(f);
+      }
       f.dataset.storyFocus = '';
       const r = f.getBoundingClientRect(),
         d = deck.getBoundingClientRect();
