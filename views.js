@@ -1,5 +1,5 @@
-import { accountCard } from './reports.js?v=opt1';
-import { badge, rules } from './firms.js?v=opt1';
+import { accountCard } from './reports.js?v=prop2';
+import { badge, rules } from './firms.js?v=prop2';
 import {
   db,
   combined,
@@ -18,7 +18,7 @@ import {
   series,
   risk,
   paid,
-} from './model.js?v=opt1';
+} from './model.js?v=prop2';
 import { $, all, icon, btn, e, date, tool, modal } from './ui.js';
 export const flows = keys.filter((k) => k !== 'journal' && k !== 'accts' && k !== 'debts');
 export const account = (r) => db.accts.find((x) => String(x.id) === String(r.acct));
@@ -175,8 +175,8 @@ function ledger(o) {
       o.title || 'Ledger',
       btn(o.category && o.category !== 'all' ? 'new:' + o.category : 'add', 'Log transaction', 'plus', 'outline'),
     ) +
-    `<div class="filters">${search()}${select('category', 'Category', { all: 'All activity', ...Object.fromEntries(keys.filter((k) => k !== 'journal' && k !== 'accts' && k !== 'debts').map((k) => [k, types[k][0]])) }, o.category)}<input type="date" id="onDate" aria-label="Filter day" value="${e(o.date || '')}">${btn('ledger', 'Clear', 'x')}</div><div id="scope"></div><div id="results"></div>`;
-  const allRows = entries();
+    `<div class="filters">${search()}${select('category', 'Category', { all: 'All activity', ...Object.fromEntries(keys.filter((k) => (!o.excludeOptions || k !== 'optx') && k !== 'journal' && k !== 'accts' && k !== 'debts').map((k) => [k, types[k][0]])) }, o.category)}<input type="date" id="onDate" aria-label="Filter day" value="${e(o.date || '')}">${btn('ledger', 'Clear', 'x')}</div><div id="scope"></div><div id="results"></div>`;
+  const allRows = entries().filter(({ k }) => !o.excludeOptions || k !== 'optx');
   function draw() {
     const cat = $('#category').value,
       q = $('#query').value.toLowerCase(),
@@ -245,7 +245,7 @@ function analytics({ startDate, endDate } = {}) {
     title('Performance review', 'Performance', btn('goal', 'Monthly goal', 'goal', 'outline')) +
     summary([
       ['True net profit', fmt(net)],
-      ['Before withdrawals', fmt(income - spent + total(db.optx))],
+      ['Before withdrawals', fmt(income - spent)],
       ['Profitable days', daily.size ? Math.round((100 * wins) / daily.size) + '%' : '—'],
 
       ['Trading days', daily.size],
@@ -273,7 +273,7 @@ function analytics({ startDate, endDate } = {}) {
   }
 }
 export function month(m) {
-  const rows = entries().filter((x) => x.r.date.startsWith(m) && ['personal', 'money', 'payouts', 'optx'].includes(x.k));
+  const rows = entries().filter((x) => x.r.date.startsWith(m) && ['personal', 'money', 'payouts'].includes(x.k));
   modal(
     m,
     `<h3>Cash movement · ${fmt(total(cash(db).filter((x) => x.date.startsWith(m))))}</h3>${rows.map(transaction).join('')}`,
@@ -435,7 +435,7 @@ function coach() {
     title('Local analysis · all records', 'Trading Coach') +
     summary([
       ['Prop profit', fmt(gross)],
-      ['Net incl. options', fmt(total(cash(db)))],
+      ['After withdrawals', fmt(total(cash(db)))],
       ['Funded & live days', days.length],
       ['Positive days', days.length ? Math.round((100 * win.length) / days.length) + '%' : '—'],
     ]) +

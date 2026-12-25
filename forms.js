@@ -1,8 +1,8 @@
-import { planForm } from './plans.js?v=opt1';
-import { badge, rules } from './firms.js?v=opt1';
-import { db, types, day, stages, kinds, cats, paid, splitNet, fmt } from './model.js?v=opt1';
+import { planForm } from './plans.js?v=prop2';
+import { badge, rules } from './firms.js?v=prop2';
+import { db, types, day, stages, kinds, cats, paid, splitNet, fmt } from './model.js?v=prop2';
 import { $, btn, e, modal, notify } from './ui.js';
-import { account, linked } from './views.js?v=opt1';
+import { account, linked } from './views.js?v=prop2';
 const phaseOf = (a) =>
   a && ['eval', 'funded', 'live'].includes(a.stage) ? a.stage : a?.passed ? 'funded' : 'eval';
 const newId = (rows) => {

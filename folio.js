@@ -1,8 +1,8 @@
-import { links } from './intelligence.js?v=opt1';
+import { links } from './intelligence.js?v=prop2';
 let serial = 0;
-import { badge, rules } from './firms.js?v=opt1';
-import { risk, combined } from './model.js?v=opt1';
-import { db, fmt, total, cash, received, paid, active, day, demo, kinds } from './model.js?v=opt1';
+import { badge, rules } from './firms.js?v=prop2';
+import { risk, combined } from './model.js?v=prop2';
+import { db, fmt, total, cash, received, paid, active, day, demo, kinds } from './model.js?v=prop2';
 import { e, btn } from './ui.js';
 const sum = (r) => r.amt ?? r.pnl ?? 0;
 function group(rows, field = 'date', value = sum) {
@@ -70,23 +70,30 @@ function calendar(rows, key) {
   let month = rangeMap.get('month' + key) || months.at(-1) || day().slice(0, 7);
   if (month < months[0] || month > months.at(-1)) month = months.at(-1);
   const [y, m] = month.split('-').map(Number);
-  const weekly = new Map();
-  for (const [date, value] of map) {
-    if (!date.startsWith(month)) continue;
-    const week = Math.floor(((new Date(y, m - 1, 1).getDay() + 6) % 7) / 7 + (+date.slice(-2) - 1) / 7);
-    weekly.set(week, (weekly.get(week) || 0) + value);
+  const offset = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+  const days = new Date(y, m, 0).getDate();
+  const dashboard = key.startsWith('home');
+  const payouts = new Set(key.startsWith('options') ? [] : db.payouts.filter(received).map((x) => x.date));
+  let cells = [...'MTWTFSS'].map((s) => '<span>' + s + '</span>').join('');
+  if (dashboard) cells += '<span class="weekHead">Week</span>';
+  const summaries = [];
+  let cents = 0, active = false;
+  for (let i = 1; i <= days; i++) {
+    const d = month + '-' + String(i).padStart(2, '0');
+    const v = map.get(d);
+    if (v != null) {
+      cents += Math.round(v * 100);
+      active = true;
+    }
+    cells += `<button data-date="${e(d)}" style="${i === 1 ? 'grid-column:' + (offset + 1) : ''}" title="${payouts.has(d) ? 'Payout received' : ''}" data-paid="${payouts.has(d)}" class="${v == null ? '' : v < 0 ? 'down' : 'up'}">${i}<small>${v == null ? '' : money(v)}</small></button>`;
+    if ((offset + i) % 7 === 0 || i === days) {
+      if (dashboard) cells += `<span class="weekNet ${active ? cents < 0 ? 'down' : 'up' : ''}"><small>${active ? money(cents / 100) : '—'}</small></span>`;
+      if (!dashboard && active) summaries.push('W' + Math.ceil((offset + i) / 7) + ' ' + money(cents / 100));
+      cents = 0;
+      active = false;
+    }
   }
-  const payouts = new Set(db.payouts.filter(received).map((x) => x.date));
-  return `<div class="fc" ><input aria-label="Calendar month" type="month" data-month="${key}" value="${e(month)}"><div>${[...'MTWTFSS'].map((s) => '<span>' + s + '</span>').join('')}${Array.from(
-    { length: new Date(y, m, 0).getDate() },
-    (_, i) => {
-      const d = month + '-' + String(i + 1).padStart(2, '0'),
-        v = map.get(d);
-      return `<button data-date="${e(d)}" style="${i ? '' : 'grid-column:' + (((new Date(y, m - 1, 1).getDay() + 6) % 7) + 1)}" title="${payouts.has(d) ? 'Payout received' : ''}" data-paid="${payouts.has(d)}" class="${v == null ? '' : v < 0 ? 'down' : 'up'}">${i + 1}<small>${v == null ? '' : money(v)}</small></button>`;
-    },
-  ).join(
-    '',
-  )}</div><span class="weekTotals">◆ Receipt · ${[...weekly].map(([k, v]) => 'W' + (k + 1) + ' ' + money(v)).join(' · ')}</span></div>`;
+  return `<div class="fc"><input aria-label="Calendar month" type="month" data-month="${key}" value="${e(month)}"><div class="${dashboard ? 'weeklyGrid' : ''}">${cells}</div><span class="weekTotals">${key.startsWith('options') ? '' : '◆ Receipt · '}${dashboard ? 'Week totals cover visible dates only' : summaries.join(' · ')}</span></div>`;
 }
 function sheets(page) {
   const a = db.accts,
@@ -193,9 +200,10 @@ function sheets(page) {
     );
   const recent = (title, rows) => breakdown(title, rows, 'date', 'Daily total · range');
   if (page === 'home') {
-    const domain = c;
+    const domain = [...c, ...db.optx];
+    const [options] = period('cash', db.optx, domain);
     const [r, ctrl] = period('cash', c, domain);
-    const timeline = daily(period('cash', domain, domain)[0]).map(([d]) => d);
+    const timeline = daily(r).map(([d]) => d);
     let running = 0,
       peakCash = 0;
     for (const [, v] of daily(r)) {
@@ -226,13 +234,15 @@ function sheets(page) {
             ),
           );
         const diff = byMonth(now) - byMonth(last);
-        return `<div><button title="Current vs previous month · ${money(diff)}" data-do="${['payouts', 'money', 'withdrawals', 'performance', 'options'][i]}">${name}${masked ? '' : diff > 0 ? ' ↗' : diff < 0 ? ' ↘' : ''}</button>${controls}<strong>${money(total(part))}</strong>${plot(part, true, timeline)}</div>`;
+        return `<div><button title="Current vs previous month · ${money(diff)}" data-do="${['payouts', 'money', 'withdrawals', 'performance', 'options'][i]}">${name}${masked ? '' : diff > 0 ? ' ↗' : diff < 0 ? ' ↘' : ''}</button>${controls}<strong>${money(total(part))}</strong>${plot(part, true, data === db.optx ? undefined : timeline)}</div>`;
       })
       .join('');
     add(
       'The Portfolio',
       split(
-        big('True net profit', money(total(r)), sub).replace(
+        big('True net profit', money(total(r)), sub)
+          .replace('</strong>', `</strong><span class="withOptions">Net including options <b>${money(total([...r, ...options]))}</b></span>`)
+          .replace(
           '</div>',
           watch && !masked
             ? `<button class="watchBar" data-do="detail:${a.indexOf(watch[0])}">Cushion · ${e(watch[0].name)} · ${money(watch[1].headroom)}<i style="width:${Math.min(100, Math.max(0, (watch[1].headroom / watch[0].dd) * 100))}%"></i></button></div>`
@@ -253,7 +263,6 @@ function sheets(page) {
       'Cash curve': c,
       'Trading P&L': combined(),
 
-      'Options P&L': db.optx,
       Payouts: p,
       'Trading costs': m,
       Withdrawals: w,
@@ -333,7 +342,7 @@ function sheets(page) {
         );
     }
   } else if (page === 'performance' || page === 'analytics') {
-    const propOnly = cash({ ...db, personal: [], optx: [] });
+    const propOnly = profit;
     trend('Prop profit', 'Before withdrawals', propOnly);
     breakdown('Results by phase', combined(), 'phase');
     const evalOnly = l.filter((x) => x.phase === 'eval');

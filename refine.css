@@ -447,3 +447,10 @@ body .welcome {
   #deck .cover .mini strong {font-size:min(4vw,2.5vh)}
   #deck .mini > div:only-child, #deck .mini > div:nth-child(5):last-child {grid-column:1/-1}
 }
+
+#deck .big .withOptions {display:flex;align-items:baseline;flex-wrap:wrap;gap:.3em .65em;font-size:clamp(12px,1.24cqw,19px);letter-spacing:0;text-transform:none;color:var(--ink);opacity:.85}
+#deck .withOptions b {font:1.25em DeskNumbers,sans-serif}
+#deck .fc .weeklyGrid {grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.32fr)}
+.weekNet {grid-column:8;display:grid;place-items:center;border-radius:6px;border-left:1px solid #f3ebdd55;container-type:inline-size}
+.weekHead,.weekNet {color:var(--gold)}
+#deck .fc .weeklyGrid small {font-size:clamp(8px,14cqw,14px);overflow-wrap:anywhere;max-width:100%}

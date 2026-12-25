@@ -1,14 +1,14 @@
-import './enhance.js?v=opt1';
-import { reports, review } from './reports.js?v=opt1';
-import { preferences, briefing, rail, setup, celebrate } from './appearance.js?v=opt1';
-import { markets } from './market.js?v=opt1';
-import { lookupPlan } from './plans.js?v=opt1';
-import { snapshots } from './model.js?v=opt1';
-import { extras } from './intelligence.js?v=opt1';
-import './controls.js?v=opt1';
-import { risk } from './model.js?v=opt1';
-import { mount } from './folio.js?v=opt1';
-import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=opt1';
+import './enhance.js?v=prop2';
+import { reports, review } from './reports.js?v=prop2';
+import { preferences, briefing, rail, setup, celebrate } from './appearance.js?v=prop2';
+import { markets } from './market.js?v=prop2';
+import { lookupPlan } from './plans.js?v=prop2';
+import { snapshots } from './model.js?v=prop2';
+import { extras } from './intelligence.js?v=prop2';
+import './controls.js?v=prop2';
+import { risk } from './model.js?v=prop2';
+import { mount } from './folio.js?v=prop2';
+import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=prop2';
 import { $, e, icon, btn, tool, modal, close, notify, fail } from './ui.js';
 
 let page = 'home',
@@ -221,8 +221,8 @@ $('#editor').onclick = (ev) => {
   if (ev.target === $('#editor') && ev.clientX < ev.target.getBoundingClientRect().left) close();
 };
 history.scrollRestoration = 'manual';
-import { workspace, find, detail, debt, month } from './views.js?v=opt1';
-import { editor, picker, special } from './forms.js?v=opt1';
+import { workspace, find, detail, debt, month } from './views.js?v=prop2';
+import { editor, picker, special } from './forms.js?v=prop2';
 import {
   apply,
   center,
@@ -233,8 +233,8 @@ import {
   reviewSync,
   disconnect,
   reconnect,
-} from './data.js?v=opt1';
-import { prior } from './model.js?v=opt1';
+} from './data.js?v=prop2';
+import { prior } from './model.js?v=prop2';
 function refresh() {
   const y = scrollY;
   const options = ['ledger', 'options', 'money', 'payouts', 'withdrawals', 'vault'].includes(page)
@@ -315,7 +315,7 @@ function handle(a, k, i, b) {
       return disconnect();
   }
 }
-window.addEventListener('datepicked', (ev) => go('ledger', { date: ev.detail }));
+window.addEventListener('datepicked', (ev) => go('ledger', { date: ev.detail, category: page === 'options' ? 'optx' : 'all', excludeOptions: page === 'home' }));
 window.addEventListener('cloudchange', () => {
   if (!$('#editor').open) refresh();
   else notify('Cloud changes received. Reopen this view before editing.');

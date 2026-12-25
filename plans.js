@@ -1,4 +1,4 @@
-import { db, fmt } from './model.js?v=opt1';
+import { db, fmt } from './model.js?v=prop2';
 import { e } from './ui.js';
 import { presets, terms as tptTerms } from './tpt.js';
 let catalog = { ...presets },

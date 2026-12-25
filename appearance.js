@@ -1,4 +1,4 @@
-import { db, fmt, total, received, day, active, risk, cash, combined, series, demo } from './model.js?v=opt1';
+import { db, fmt, total, received, day, active, risk, cash, combined, series, demo } from './model.js?v=prop2';
 import { e, btn, modal, muted } from './ui.js';
 const $ = (s) => document.querySelector(s);
 const themes = ['Carbon', 'Emerald', 'Sapphire', 'Bordeaux', 'Titanium', 'Ivory', 'Automatic'];
@@ -24,7 +24,7 @@ function effect() {
   canvas.ariaHidden = 'true';
   if (!canvas.transferControlToOffscreen) return;
   document.body.append(canvas);
-  fx = new Worker('./sparkle.js?v=opt1');
+  fx = new Worker('./sparkle.js?v=prop2');
   const off = canvas.transferControlToOffscreen();
   fx.postMessage({ canvas: off }, [off]);
   const size = () => fx.postMessage({ w: innerWidth, h: innerHeight });
