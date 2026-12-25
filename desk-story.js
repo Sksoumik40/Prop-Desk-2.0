@@ -21,16 +21,10 @@ const mix = (x, y, t) => x + (y - x) * t;
 
 // Every opening belongs to the outgoing image, measured on a 400 × 225 stage.
 // The image inside it is also the next camera stop, in either direction.
-const gates = {
-  2: [340, 93, 48, 115, 5],
-  8: [141, 22, 122, 53, 3],
-  3: [261, 52, 98, 59, 1],
-  4: [113, 41, 36, 81, 16],
-  5: [275, 1, 123, 130, 54],
-  9: [81, 76, 98, 63, 6],
-  6: [281, 65, 96, 107, 2],
-  10: [89, 72, 232, 67, 2],
-  11: [166, 65, 68, 68, 34],
+const screens = {
+  3: [243, 35.5, 91.5, 48, 1],
+  5: [278, 1, 118, 128, 50],
+  6: [243, 105, 102, 17, 0],
 };
 function summary(range, hidden) {
   const within = (r) => !range || (r.date >= range[0] && r.date <= range[1]);
@@ -355,24 +349,8 @@ export function openStory(range, hidden) {
       if (ev.target.dataset.scene != null) go(+ev.target.dataset.scene);
     };
     q(".dsBottom").hidden = panels.length === 1;
-    // Prepare nested views once. No video frames or private values are stored.
-    for (let i = path.length - 1; i >= 0; i--) {
-      const id = path[i],
-        img = images[id];
-      if (!img) continue;
-      if (![3, 5, 10].includes(id) || !textures[path[i + 1]]) {
-        textures[id] = img;
-        continue;
-      }
-      const tile = document.createElement("canvas");
-      tile.width = img.naturalWidth;
-      tile.height = img.naturalHeight;
-      const c = tile.getContext("2d");
-      c.scale(tile.width / 400, tile.height / 225);
-      c.drawImage(img, 0, 0, 400, 225);
-      portal(c, id, textures[path[i + 1]], 0);
-      textures[id] = tile;
-    }
+    // Virtual camera waypoints 8 and 10 share the surrounding full-size art.
+    textures[6] = path.includes(11) ? images[11] : images[7];
     resize();
   }
   function resize() {
@@ -383,34 +361,80 @@ export function openStory(range, hidden) {
     ctx.imageSmoothingQuality = "medium";
     draw(progress);
   }
-  function portal(c, id, img, p) {
-    const [x, y, w, h, r] = gates[id],
-      open = mix(p, smooth(p), 0.25);
-    const left = x * (1 - open),
-      top = y * (1 - open),
-      width = mix(w, 400, open),
-      height = mix(h, 225, open);
-    c.save();
-    c.beginPath();
-    c.roundRect(left, top, width, height, r * (1 - open));
-    c.clip();
-    c.globalAlpha =
-      ([0, 3, 10].includes(id)
-        ? 0.96
-        : id === 1
-          ? 0.38
-          : id === "case"
-            ? 0.62
-            : id === 5
-              ? 0.79
-              : 0) *
-        (1 - smooth(p * 3)) +
-      smooth(p * 3);
-    const fit = Math.max(width / 400, height / 225);
-    const dx = left + width / 2,
-      dy = top + height / 2;
-    c.drawImage(img, dx - 200 * fit, dy - 112.5 * fit, 400 * fit, 225 * fit);
-    c.restore();
+  // Zoom the entire scene, with the next view fixed to the physical screen.
+  // Its clip only opens up after the bezel is outside the viewport.
+  function throughScreen(id, p) {
+    const [x, y, w, h, r] = screens[id];
+    const destination = id === 6 ? textures[6] : images[id === 5 ? 9 : 4];
+    const scale = Math.pow(
+      Math.max(400 / w, 225 / h) * (r > 2 ? 1.35 : 1.015),
+      p,
+    );
+    const cx = x + w / 2,
+      cy = y + h / 2;
+    const pan = 1 - 1 / scale;
+    const k =
+      pan / (1 - 1 / (Math.max(400 / w, 225 / h) * (r > 2 ? 1.35 : 1.015)));
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.translate(
+      200 / scale - mix(200, cx, k),
+      112.5 / scale - mix(112.5, cy, k),
+    );
+    ctx.drawImage(images[id], 0, 0, 400, 225);
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    ctx.clip();
+    const detail = Math.max(
+      Math.min(
+        w / 400,
+        (1 + (Math.abs(200 - cx) * (1 - k) * scale) / 200) / scale,
+      ),
+      Math.min(
+        h / 225,
+        (1 + (Math.abs(112.5 - cy) * (1 - k) * scale) / 112.5) / scale,
+      ),
+    );
+    const width = 400 * detail;
+    ctx.drawImage(
+      destination,
+      cx - width / 2,
+      cy - 112.5 * detail,
+      width,
+      225 * detail,
+    );
+    ctx.restore();
+  }
+  // Source coordinates are interpolated in logarithmic zoom space.
+  function crop(x, y, width, render) {
+    ctx.save();
+    ctx.scale(400 / width, 400 / width);
+    ctx.translate(width / 2 - x, (width * 9) / 32 - y);
+    render();
+    ctx.restore();
+  }
+  function board(t) {
+    // Match the illuminated stair nosings in both shots. The same scroll
+    // coordinate always renders the same step, including when reversing.
+    const u = glide(clamp(t * 2)),
+      v = glide(clamp(2 * t - 1));
+    if (t < 0.54) {
+      const width = 400 * Math.pow(60 / 400, u),
+        k = (400 - width) / 340;
+      crop(mix(200, 350, k), mix(112.5, 175.4, k), width, () =>
+        harbour(ctx, 2),
+      );
+    }
+    if (t > 0.46) {
+      const width = 151 * Math.pow(400 / 151, v),
+        k = (width - 151) / 249;
+      ctx.save();
+      ctx.globalAlpha = smooth((t - 0.46) / 0.08);
+      crop(mix(206, 200, k), mix(162, 112.5, k), width, () =>
+        throughScreen(3, 0),
+      );
+      ctx.restore();
+    }
   }
   // One registered stern, at three camera distances. Keep the high-detail
   // garage inset fixed in yacht coordinates so the wheels never slide.
@@ -475,8 +499,7 @@ export function openStory(range, hidden) {
     ctx.restore();
   }
   function paintStep(n, p) {
-    const id = path[n],
-      next = textures[path[n + 1]];
+    const id = path[n];
     if (id === 0 || id === "display") {
       monitor(id === 0 ? p * 0.38 : 0.38 + p * 0.62);
       return;
@@ -485,24 +508,29 @@ export function openStory(range, hidden) {
       harbour(ctx, id === 1 ? p : 1 + p);
       return;
     }
-    if (id === 2 && !p) {
-      harbour(ctx, 2);
-      return;
+    if (id === 2 || id === 8) return board((id === 8 ? 1 + p : p) / 2);
+    if (id === 3 || id === 5) return throughScreen(id, p);
+    if (id === 6 || id === 10)
+      return throughScreen(6, (id === 10 ? 1 + p : p) / 2);
+    if (id === 7) return ctx.drawImage(images[7], 0, 0, 400, 225);
+    // Follow the jet door, the city skyline, or the vault's central wheel.
+    const [x, y, zoom] =
+      id === 4 ? [132, 86, 4] : id === 9 ? [93, 104, 3] : [200, 97, 4];
+    const width = 400 / Math.pow(zoom, p),
+      k = (400 - width) / (400 - 400 / zoom);
+    crop(mix(200, x, k), mix(112.5, y, k), width, () =>
+      ctx.drawImage(images[id], 0, 0, 400, 225),
+    );
+    if (p > 0.57) {
+      ctx.save();
+      ctx.globalAlpha = smooth((p - 0.57) / 0.4);
+      crop(200, 112.5, 320 + 80 * p, () => {
+        if (id === 4) throughScreen(5, 0);
+        else if (id === 9) throughScreen(6, 0);
+        else ctx.drawImage(images[7], 0, 0, 400, 225);
+      });
+      ctx.restore();
     }
-    if (!next || !p) {
-      ctx.drawImage(textures[id], 0, 0, 400, 225);
-      return;
-    }
-    const [x, y, w, h] = gates[id],
-      zoom = 1 + Math.sin(Math.PI * p) ** 2 * Math.min(0.53, 75 / w);
-    ctx.save();
-    ctx.translate(x + w / 2, y + h / 2);
-    ctx.scale(zoom, zoom);
-    ctx.translate(-x - w / 2, -y - h / 2);
-    if (id === 2) harbour(ctx, 2);
-    else ctx.drawImage(images[id], 0, 0, 400, 225);
-    portal(ctx, id, next, p);
-    ctx.restore();
   }
   function draw(v) {
     const i = Math.min(Math.floor(v), stops.length - 1),
@@ -562,7 +590,9 @@ export function openStory(range, hidden) {
       ? stops[near]
       : position < 2
         ? 2 * glide(position / 2)
-        : Math.floor(position) + glide(position % 1);
+        : (position >= 4 && position < 6) || (position >= 10 && position < 12)
+          ? 2 * Math.floor(position / 2) + 2 * glide((position % 2) / 2)
+          : Math.floor(position) + glide(position % 1);
     paintStep(Math.floor(pos), pos % 1);
     // Reflected light follows camera position, including on the return trip.
     if (!reduced) {
@@ -669,13 +699,13 @@ export function openStory(range, hidden) {
   );
   scroll.focus();
   Promise.all(
-    [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, "case"].map(async (id) => {
+    [0, 1, 2, 3, 4, 5, 6, 7, 9, 11, "case"].map(async (id) => {
       const img = new Image();
       images[id] = img;
       img.src =
         id === "case"
           ? "./art/carbon.webp"
-          : "./art/story/" + id + ".webp?v=ds2";
+          : "./art/story/" + id + ".webp?v=ds5";
       await img.decode();
     }),
   )
