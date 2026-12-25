@@ -13,6 +13,9 @@ import { e } from "./ui.js";
 
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
+// Softer camera acceleration at each end while keeping the middle moving.
+const glide = t => (smooth(t) + (1 - Math.cos(Math.PI * t)) / 2) / 2;
+const gateMs = 865;
 const mix = (x, y, t) => x + (y - x) * t;
 
 // Every opening belongs to the outgoing image, measured on a 400 × 225 stage.
@@ -220,6 +223,7 @@ export function openStory(range, hidden) {
     raf = 0,
     ready = false,
     progress = 0,
+    velocity = 0,
     prevTime = 0;
   q(".dsClose").onclick = () => root.close();
   root.onclose = () => {
@@ -511,8 +515,8 @@ export function openStory(range, hidden) {
     const pos = reduced
       ? stops[near]
       : position < 2
-        ? 2 * smooth(position / 2)
-        : Math.floor(position) + smooth(position % 1);
+        ? 2 * glide(position / 2)
+        : Math.floor(position) + glide(position % 1);
     paintStep(Math.floor(pos), pos % 1);
     // Reflected light follows camera position, including on the return trip.
     if (!reduced) {
@@ -574,21 +578,28 @@ export function openStory(range, hidden) {
       0,
       Math.min(stops.length - 1, scroll.scrollTop / scroll.clientHeight),
     );
-    const dt = Math.min(45, now - prevTime);
+    const dt = Math.max(0, Math.min(45, now - prevTime));
     prevTime = now;
     const dir = Math.sign(target - progress);
     const section = dir > 0 ? Math.floor(progress) : Math.ceil(progress) - 1;
     const gatesInStep = stops[section + 1] - stops[section] || 1;
-    const step = dt / (gatesInStep * 790);
-    progress = reduced
+    // Ease through direction changes instead of reversing at full speed.
+    const previous = velocity;
+    velocity = mix(previous, dir, 1 - Math.exp(-dt / 42));
+    const step = ((previous + velocity) * dt) / (2 * gatesInStep * gateMs);
+    progress = reduced || dir === 0 || dir * step >= Math.abs(target - progress)
       ? target
-      : progress + dir * Math.min(step, Math.abs(target - progress));
+      : Math.max(0, Math.min(stops.length - 1, progress + step));
     if (Math.abs(progress - target) < 0.0005) progress = target;
     draw(progress);
     if (progress !== target) raf = requestAnimationFrame(tick);
   }
   scroll.onscroll = () => {
-    if (ready && !raf) raf = requestAnimationFrame(tick);
+    if (ready && !raf) {
+      prevTime = performance.now();
+      velocity = 0;
+      raf = requestAnimationFrame(tick);
+    }
   };
   window.addEventListener("resize", resize, { signal });
   window.addEventListener(

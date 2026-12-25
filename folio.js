@@ -539,7 +539,7 @@ export function mount(page, label) {
       story.onclick = async () => {
         story.disabled = true;
         try {
-          const { openStory } = await import('./desk-story.js?v=ds2');
+          const { openStory } = await import('./desk-story.js?v=ds3');
           if (story.isConnected) openStory(rangeMap.get('cash'), masked);
         } catch (err) {
           story.textContent = 'Retry story ↗';
