@@ -1,5 +1,5 @@
-import { accountCard } from './reports.js?v=tpt1';
-import { badge, rules } from './firms.js?v=tpt1';
+import { accountCard } from './reports.js?v=opt1';
+import { badge, rules } from './firms.js?v=opt1';
 import {
   db,
   combined,
@@ -18,9 +18,9 @@ import {
   series,
   risk,
   paid,
-} from './model.js?v=tpt1';
+} from './model.js?v=opt1';
 import { $, all, icon, btn, e, date, tool, modal } from './ui.js';
-export const flows = keys.filter((k) => k !== 'optx' && k !== 'journal' && k !== 'accts' && k !== 'debts');
+export const flows = keys.filter((k) => k !== 'journal' && k !== 'accts' && k !== 'debts');
 export const account = (r) => db.accts.find((x) => String(x.id) === String(r.acct));
 export const linked = (r, a) => String(r.acct) === String(a.id);
 const title = (tag, words, actions = '') =>
@@ -44,10 +44,11 @@ const detailName = (k, r) =>
     payouts: r.status || 'received',
     personal: cats[r.cat] || r.cat,
     pnl: stages[r.phase],
+    optx: r.broker || 'Realized',
     journal: 'Journal',
   })[k];
 export const recordName = (k, r) =>
-  account(r)?.name || r.sym || (r.acct ? 'Missing account link' : r.firm) || detailName(k, r) || types[k][0];
+  k === 'optx' ? r.sym || 'Options' : account(r)?.name || r.sym || (r.acct ? 'Missing account link' : r.firm) || detailName(k, r) || types[k][0];
 export const entries = () => flows.flatMap((k) => db[k].map((r, i) => ({ k, r, i }))).sort(bydate);
 function identity(a) {
   return `${badge(a.firm)}<span class="pair"><b>${e(a.name)}</b><small>${e([a.firm, a.type, a.size].filter(Boolean).join(' · '))}</small></span>`;
@@ -174,7 +175,7 @@ function ledger(o) {
       o.title || 'Ledger',
       btn(o.category && o.category !== 'all' ? 'new:' + o.category : 'add', 'Log transaction', 'plus', 'outline'),
     ) +
-    `<div class="filters">${search()}${select('category', 'Category', { all: 'All activity', ...Object.fromEntries(keys.filter((k) => k !== 'optx' && k !== 'journal' && k !== 'accts' && k !== 'debts').map((k) => [k, types[k][0]])) }, o.category)}<input type="date" id="onDate" aria-label="Filter day" value="${e(o.date || '')}">${btn('ledger', 'Clear', 'x')}</div><div id="scope"></div><div id="results"></div>`;
+    `<div class="filters">${search()}${select('category', 'Category', { all: 'All activity', ...Object.fromEntries(keys.filter((k) => k !== 'journal' && k !== 'accts' && k !== 'debts').map((k) => [k, types[k][0]])) }, o.category)}<input type="date" id="onDate" aria-label="Filter day" value="${e(o.date || '')}">${btn('ledger', 'Clear', 'x')}</div><div id="scope"></div><div id="results"></div>`;
   const allRows = entries();
   function draw() {
     const cat = $('#category').value,
@@ -244,7 +245,7 @@ function analytics({ startDate, endDate } = {}) {
     title('Performance review', 'Performance', btn('goal', 'Monthly goal', 'goal', 'outline')) +
     summary([
       ['True net profit', fmt(net)],
-      ['Before withdrawals', fmt(income - spent)],
+      ['Before withdrawals', fmt(income - spent + total(db.optx))],
       ['Profitable days', daily.size ? Math.round((100 * wins) / daily.size) + '%' : '—'],
 
       ['Trading days', daily.size],
@@ -272,7 +273,7 @@ function analytics({ startDate, endDate } = {}) {
   }
 }
 export function month(m) {
-  const rows = entries().filter((x) => x.r.date.startsWith(m) && ['personal', 'money', 'payouts'].includes(x.k));
+  const rows = entries().filter((x) => x.r.date.startsWith(m) && ['personal', 'money', 'payouts', 'optx'].includes(x.k));
   modal(
     m,
     `<h3>Cash movement · ${fmt(total(cash(db).filter((x) => x.date.startsWith(m))))}</h3>${rows.map(transaction).join('')}`,
@@ -281,12 +282,14 @@ export function month(m) {
 // Dedicated routes share the original editors and database schema.
 const phasePages = { evals: 'eval', funded: 'funded', live: 'live' };
 const moneyPages = {
+  options: 'optx',
   money: 'money',
   payouts: 'payouts',
   withdrawals: 'personal',
   vault: 'debts',
 };
 const labels = {
+  options: 'Options P&L',
   evals: 'Evaluations',
   funded: 'Funded accounts',
   live: 'Live accounts',
@@ -432,7 +435,7 @@ function coach() {
     title('Local analysis · all records', 'Trading Coach') +
     summary([
       ['Prop profit', fmt(gross)],
-      ['After withdrawals', fmt(left)],
+      ['Net incl. options', fmt(total(cash(db)))],
       ['Funded & live days', days.length],
       ['Positive days', days.length ? Math.round((100 * win.length) / days.length) + '%' : '—'],
     ]) +

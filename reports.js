@@ -12,9 +12,9 @@ import {
   stages,
   kinds,
   deductions,
-} from './model.js?v=tpt1';
+} from './model.js?v=opt1';
 import { e, modal, btn } from './ui.js';
-import { badge } from './firms.js?v=tpt1';
+import { badge } from './firms.js?v=opt1';
 const pct = (a, b) => (b ? ((a * 100) / b).toFixed(1) + '%' : '—');
 const group = (rows, key) => {
   let m = new Map();
@@ -120,14 +120,14 @@ function periods(rows) {
 }
 function months() {
   return table(
-    ['Period', 'Received', 'Costs', 'Withdrawn', 'Retained', 'Trading P&L'],
+    ['Period', 'Received', 'Costs', 'Withdrawn', 'Options', 'Retained', 'Trading P&L'],
     periods([...cash(db), ...combined()]).map(([k, x]) => {
       const select = (y) =>
         k.includes('days') ? y.date >= day(parseInt(k) - 1) && y.date <= day() : y.date.startsWith(k);
       const a = total(incoming().filter(select)),
         b = total(db.money.filter(select)),
         c = total(db.personal.filter(select));
-      return [e(k), fmt(a), fmt(b), fmt(c), fmt(a - b - c), fmt(total(combined().filter(select)))];
+      return [e(k), fmt(a), fmt(b), fmt(c), fmt(total(db.optx.filter(select))), fmt(total(cash(db).filter(select))), fmt(total(combined().filter(select)))];
     }),
   );
 }
@@ -152,7 +152,8 @@ function storyMonth(k) {
     ['Received', fmt(p)],
     ['Expenses', fmt(c)],
     ['Withdrawals', fmt(w)],
-    ['Retained', fmt(p - c - w)],
+    ['Options P&L', fmt(total(db.optx.filter(select)))],
+    ['Retained', fmt(total(cash(db).filter(select)))],
     ['Trading P&L', fmt(total(combined().filter(select)))],
   ];
 }
@@ -177,11 +178,11 @@ function exportCard(title, lines, hide) {
   lines.forEach(([t, v], i) => {
     c.font = '32px sans-serif';
     c.fillStyle = '#d3cdc3';
-    c.fillText(t, 96, 355 + i * 91);
+    c.fillText(t, 96, 330 + i * 84);
     c.font = '42px DeskNumbers, sans-serif';
     c.textAlign = 'right';
     c.fillStyle = '#fef2df';
-    c.fillText(hide ? '••••' : v, 1104, 355 + i * 91, 580);
+    c.fillText(hide ? '••••' : v, 1104, 330 + i * 84, 580);
     c.textAlign = 'left';
   });
   const a = document.createElement('a');
@@ -218,7 +219,7 @@ function replay(root) {
               ? 'Live'
               : 'Evaluation';
     const ranks = group(
-      cash({ ...db, personal: [] }).filter((x) => x.date <= d),
+      cash({ ...db, personal: [], optx: [] }).filter((x) => x.date <= d),
       (x) => x.firm || db.accts.find((a) => match(a, x))?.firm,
     )
       .map(([k, x]) => [k, total(x)])
@@ -263,14 +264,16 @@ function replay(root) {
   };
 }
 function waterfall(p, c, w) {
+  const net = total(cash(db));
   const data = [
       ['Payouts', 0, p],
       ['Costs', p, p - c],
       ['Withdrawals', p - c, p - c - w],
-      ['Retained', 0, p - c - w],
+      ['Options', p - c - w, net],
+      ['Retained', 0, net],
     ],
-    min = Math.min(0, p - c - w),
-    max = Math.max(1, p);
+    min = Math.min(0, p - c - w, net),
+    max = Math.max(1, p, net);
   return (
     '<div class="falls">' +
     data
@@ -308,8 +311,8 @@ export function reports(root) {
     best = Math.max(best, streak);
   }
   root.innerHTML = `<div class="suite"><small>PRIVATE STATEMENT / ${day()}</small><h1>Reports</h1><div class="inline"><button class="outline" id="printDesk">Print report</button><input aria-label="Share month" type="month" id="shareMonth" value="${month()}"><label><input type="checkbox" id="hideAmount" checked> Hide amounts</label><button class="outline" id="shareDesk">Save month card</button></div>
- ${grid(metric('Profit factor · daily', loss ? (win / loss).toFixed(2) : '—'), metric('Longest payout streak', best + ' months'), metric('Profit before withdrawals', fmt(amount - cost)), metric('Retained', fmt(amount - cost - w)))}
- ${section('Cash waterfall & six-month outlook', waterfall(amount, cost, w) + '<p>Scenario using average monthly cash retained over 90 days. This assumes the same pace continues.</p>' + bars(Array.from({ length: 6 }, (_, i) => [month(i + 1), amount - cost - w + last90 * (i + 1)])), true)}
+ ${grid(metric('Profit factor · daily', loss ? (win / loss).toFixed(2) : '—'), metric('Longest payout streak', best + ' months'), metric('Profit before withdrawals', fmt(amount - cost + total(db.optx))), metric('Retained', fmt(total(cash(db)))))}
+ ${section('Cash waterfall & six-month outlook', waterfall(amount, cost, w) + '<p>Scenario using average monthly cash retained over 90 days. This assumes the same pace continues.</p>' + bars(Array.from({ length: 6 }, (_, i) => [month(i + 1), total(cash(db)) + last90 * (i + 1)])), true)}
  ${section('Daily, weekly & monthly results', months())}
  ${section('Trading year & weekly candles', '<p>Funded and live only · trailing 365 days</p>' + yearMap(rows) + '<h3>Weekly trading equity</h3>' + weekly(combined()) + '<h3>Weekly payout receipts</h3>' + weekly(p) + '<h3>Daily trading P&L · latest 30 sessions</h3>' + bars(rows.slice(-30).map((x) => [x.date, x.amt])))}
  ${section(

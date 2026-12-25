@@ -12,8 +12,8 @@ import {
   financialSummary,
   stages,
   demo,
-} from './model.js?v=tpt1';
-import { badge, rules } from './firms.js?v=tpt1';
+} from './model.js?v=opt1';
+import { badge, rules } from './firms.js?v=opt1';
 import { e, modal } from './ui.js';
 
 const thresholds = new Map();
@@ -348,8 +348,8 @@ function reel(root) {
     ),
     card(
       '02 / Cash retained',
-      fmt(p - c - w),
-      line('Received', fmt(p)) + line('Costs', fmt(c)) + line('Withdrawn', fmt(w)),
+      fmt(p - c - w + total(db.optx.filter(within))),
+      line('Received', fmt(p)) + line('Costs', fmt(c)) + line('Withdrawn', fmt(w)) + line('Options P&L', fmt(total(db.optx.filter(within)))),
     ),
     card(
       '03 / Review',

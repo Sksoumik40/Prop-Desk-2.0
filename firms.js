@@ -1,4 +1,4 @@
-import { lookupPlan } from './plans.js?v=tpt1';
+import { lookupPlan } from './plans.js?v=opt1';
 import { e } from './ui.js';
 import {guide} from './tpt.js';
 const firms = [

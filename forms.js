@@ -1,8 +1,8 @@
-import { planForm } from './plans.js?v=tpt1';
-import { badge, rules } from './firms.js?v=tpt1';
-import { db, types, day, stages, kinds, cats, paid, splitNet, fmt } from './model.js?v=tpt1';
+import { planForm } from './plans.js?v=opt1';
+import { badge, rules } from './firms.js?v=opt1';
+import { db, types, day, stages, kinds, cats, paid, splitNet, fmt } from './model.js?v=opt1';
 import { $, btn, e, modal, notify } from './ui.js';
-import { account, linked } from './views.js?v=tpt1';
+import { account, linked } from './views.js?v=opt1';
 const phaseOf = (a) =>
   a && ['eval', 'funded', 'live'].includes(a.stage) ? a.stage : a?.passed ? 'funded' : 'eval';
 const newId = (rows) => {
@@ -25,13 +25,13 @@ export function picker() {
   modal(
     'Add entry',
     `<div class="choices">${Object.entries(types)
-      .filter(([k]) => k !== 'journal' && k !== 'optx')
+      .filter(([k]) => k !== 'journal')
       .map(([k, [n, i]]) => btn('new:' + k, n, i))
       .join('')}</div>`,
   );
 }
 export function editor(k, index, link, done) {
-  if (k === 'optx' || !Object.hasOwn(types, k)) return notify('Unknown entry type.');
+  if (!Object.hasOwn(types, k)) return notify('Unknown entry type.');
   if (index != null && !db[k]?.[index]) return notify('Entry no longer exists.');
   const old = db[k]?.[index],
     r = old || { date: day(), ...blank[k] };
@@ -124,6 +124,9 @@ export function editor(k, index, link, done) {
         fields +=
           field('type', 'Program', 'text', r.type ?? a?.type) + field('size', 'Size', 'text', r.size ?? a?.size);
     }
+    if (k === 'optx')
+      fields += field('sym', 'Symbol (optional)') + field('broker', 'Broker (optional)') +
+        '<p>Enter realized P&L after fees. Use a minus sign for a loss.</p>';
     if (k === 'personal') fields += field('cat', 'Category', cats);
     if (k === 'payouts') {
       fields +=
@@ -143,11 +146,11 @@ export function editor(k, index, link, done) {
     } else
       fields += field(
         k === 'journal' ? 'pnl' : 'amt',
-        ['journal', 'pnl'].includes(k) ? 'Signed P&L ($)' : 'Amount ($)',
+        ['journal', 'pnl', 'optx'].includes(k) ? 'Signed P&L ($)' : 'Amount ($)',
         'number',
         k === 'journal' ? (r.pnl ?? 0) : (r.amt ?? ''),
         true,
-        ['journal', 'pnl'].includes(k) ? '' : 'min="0"',
+        ['journal', 'pnl', 'optx'].includes(k) ? '' : 'min="0"',
       );
   }
   fields += field('date', k === 'accts' ? 'Opened' : 'Date', 'date', r.date, true);
@@ -225,6 +228,7 @@ export function editor(k, index, link, done) {
     update();
   }
   function firmLabel() {
+    if (k === 'optx') return;
     const firm = controls.firm?.value || account({ acct: controls.acct?.value })?.firm;
     let label = f.querySelector('.firmTag');
     if (!label) {

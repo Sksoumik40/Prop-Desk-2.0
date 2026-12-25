@@ -1,4 +1,4 @@
-import { db, fmt } from './model.js?v=tpt1';
+import { db, fmt } from './model.js?v=opt1';
 export const firm = 'Take Profit Trader';
 export const sizes = { 25: [1500, 1000, 3, 500], 50: [3000, 2000, 6, 1000], 150: [9000, 4500, 12, 2500] };
 const legacy = {

@@ -15,9 +15,9 @@ import {
   prior,
   blank,
   same,
-} from './model.js?v=tpt1';
+} from './model.js?v=opt1';
 import { modal, btn, icon, notify, fail, e, $, close } from './ui.js';
-import { pair } from './views.js?v=tpt1';
+import { pair } from './views.js?v=opt1';
 let candidate = null;
 const local = () => {
   if (demo) throw Error('Open My desk to use this feature.');
@@ -44,7 +44,7 @@ export function center() {
   );
 }
 function inventory(d) {
-  return keys.filter(k=>k!=='optx').map((k) => pair(types[k][0], d[k].length)).join('');
+  return keys.map((k) => pair(types[k][0], d[k].length)).join('');
 }
 export function download() {
   const file = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });

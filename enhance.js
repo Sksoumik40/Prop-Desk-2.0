@@ -1,4 +1,4 @@
-import { db, paid, fmt } from './model.js?v=tpt1';
+import { db, paid, fmt } from './model.js?v=opt1';
 const layoutKey = 'pd.dashboard.layout';
 const charts =
   '.trend,.ranks,.candles,.ibars,.marketFrame,.heatmap,.rollChart,.allocChart,.reportLine,.candlebook,.yearmap,.falls,.treemap,.plates';
@@ -40,7 +40,9 @@ function arrange(grid) {
   try {
     order = JSON.parse(localStorage.getItem(layoutKey) || '[]');
   } catch {}
-  if (!Array.isArray(order) || order.slice().sort().join() !== '0,1,2,3') order = [0, 1, 2, 3];
+  const defaults = cards.map((_, i) => i);
+  if (Array.isArray(order) && order.length === 4 && cards.length === 5) order.push(4);
+  if (!Array.isArray(order) || order.slice().sort().join() !== defaults.join()) order = defaults;
   const paint = () => order.forEach((i) => grid.append(cards[i]));
   paint();
   function swap(i, j) {
@@ -59,7 +61,7 @@ function arrange(grid) {
     grip.title = 'Drag to swap or click to move right';
     grip.setAttribute('aria-label', 'Move ' + c.querySelector('button').textContent + ' one position forward');
     grip.onclick = () => {
-      swap(i, order[(order.indexOf(i) + 1) % 4]);
+      swap(i, order[(order.indexOf(i) + 1) % order.length]);
       grip.focus();
     };
     c.prepend(grip);

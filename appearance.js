@@ -1,4 +1,4 @@
-import { db, fmt, total, received, day, active, risk, cash, combined, series, demo } from './model.js?v=tpt1';
+import { db, fmt, total, received, day, active, risk, cash, combined, series, demo } from './model.js?v=opt1';
 import { e, btn, modal, muted } from './ui.js';
 const $ = (s) => document.querySelector(s);
 const themes = ['Carbon', 'Emerald', 'Sapphire', 'Bordeaux', 'Titanium', 'Ivory', 'Automatic'];
@@ -24,7 +24,7 @@ function effect() {
   canvas.ariaHidden = 'true';
   if (!canvas.transferControlToOffscreen) return;
   document.body.append(canvas);
-  fx = new Worker('./sparkle.js?v=tpt1');
+  fx = new Worker('./sparkle.js?v=opt1');
   const off = canvas.transferControlToOffscreen();
   fx.postMessage({ canvas: off }, [off]);
   const size = () => fx.postMessage({ w: innerWidth, h: innerHeight });
@@ -123,7 +123,7 @@ export function briefing() {
  <h3>Recent activity</h3>${[...cash(db), ...combined()]
    .sort((a, b) => b.date.localeCompare(a.date))
    .slice(0, 5)
-   .map((x) => '<p>' + e(x.date) + ' · ' + e(x.firm || x.cat || x.phase || 'Cash') + ' · ' + fmt(x.amt) + '</p>')
+   .map((x) => '<p>' + e(x.date) + ' · ' + e(x.firm || x.cat || x.phase || (db.optx.includes(x) ? 'Options' : 'Cash')) + ' · ' + fmt(x.amt) + '</p>')
    .join('')}
  <div class="inline">${btn('close', 'Open desk', 'arrow-right', 'gold')}</div>`,
   );
@@ -181,7 +181,7 @@ export function preferences(root) {
        '</label>',
    )
    .join('')}</section>
- <section class="deskChapter"><h3>Dashboard</h3>${['Payouts', 'Trading costs', 'Withdrawals', 'Before withdrawals'].map((x, i) => '<label><input type="checkbox" data-mini="' + i + '" ' + (read('mini' + i) !== 'off' ? 'checked' : '') + '> ' + x + '</label>').join('')}<button id="resetLayout" class="outline">Reset layout</button></section>
+ <section class="deskChapter"><h3>Dashboard</h3>${['Payouts', 'Trading costs', 'Withdrawals', 'Before withdrawals', 'Options P&L'].map((x, i) => '<label><input type="checkbox" data-mini="' + i + '" ' + (read('mini' + i) !== 'off' ? 'checked' : '') + '> ' + x + '</label>').join('')}<button id="resetLayout" class="outline">Reset layout</button></section>
  <section class="deskChapter"><h3>Firm emblems</h3><p>Choose a local image to replace a firm’s initials on this browser.</p><select id="brandList">${[...new Set(db.accts.map((a) => a.firm).filter(Boolean))].map((x) => '<option>' + e(x) + '</option>').join('')}</select><input id="emblem" type="file" accept="image/png,image/jpeg,image/webp"><button class="outline" id="resetLogo">Restore initials</button><p id="logoNote"></p></section>
  <section class="deskChapter"><h3>App & recovery</h3><p>Install from the browser menu or use Add to Dock on Safari. Data stays tied to this origin. Download a backup before switching browsers.</p>${btn('data', 'Backup and recovery', 'database', 'outline')}</section></div>`;
   root.querySelectorAll('[data-theme-choice]').forEach(
@@ -214,7 +214,7 @@ export function preferences(root) {
       (el) => (el.onchange = () => put(el.dataset.fx || 'mini' + el.dataset.mini, el.checked ? 'on' : 'off')),
     );
   $('#resetLayout').onclick = () => {
-    for (const key of ['dashboard.layout', 'flip', 'mini0', 'mini1', 'mini2', 'mini3'])
+    for (const key of ['dashboard.layout', 'flip', 'mini0', 'mini1', 'mini2', 'mini3', 'mini4'])
       localStorage.removeItem('pd.' + key);
     preferences(root);
   };

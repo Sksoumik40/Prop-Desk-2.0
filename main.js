@@ -1,14 +1,14 @@
-import './enhance.js?v=tpt1';
-import { reports, review } from './reports.js?v=tpt1';
-import { preferences, briefing, rail, setup, celebrate } from './appearance.js?v=tpt1';
-import { markets } from './market.js?v=tpt1';
-import { lookupPlan } from './plans.js?v=tpt1';
-import { snapshots } from './model.js?v=tpt1';
-import { extras } from './intelligence.js?v=tpt1';
-import './controls.js?v=tpt1';
-import { risk } from './model.js?v=tpt1';
-import { mount } from './folio.js?v=tpt1';
-import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=tpt1';
+import './enhance.js?v=opt1';
+import { reports, review } from './reports.js?v=opt1';
+import { preferences, briefing, rail, setup, celebrate } from './appearance.js?v=opt1';
+import { markets } from './market.js?v=opt1';
+import { lookupPlan } from './plans.js?v=opt1';
+import { snapshots } from './model.js?v=opt1';
+import { extras } from './intelligence.js?v=opt1';
+import './controls.js?v=opt1';
+import { risk } from './model.js?v=opt1';
+import { mount } from './folio.js?v=opt1';
+import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=opt1';
 import { $, e, icon, btn, tool, modal, close, notify, fail } from './ui.js';
 
 let page = 'home',
@@ -23,6 +23,7 @@ const groups = [
       ['evals', 'Evals', 'target'],
       ['funded', 'Funded', 'shield-check'],
       ['live', 'Live', 'activity'],
+      ['options', 'Options', 'chart-candlestick'],
     ],
   ],
   [
@@ -220,8 +221,8 @@ $('#editor').onclick = (ev) => {
   if (ev.target === $('#editor') && ev.clientX < ev.target.getBoundingClientRect().left) close();
 };
 history.scrollRestoration = 'manual';
-import { workspace, find, detail, debt, month } from './views.js?v=tpt1';
-import { editor, picker, special } from './forms.js?v=tpt1';
+import { workspace, find, detail, debt, month } from './views.js?v=opt1';
+import { editor, picker, special } from './forms.js?v=opt1';
 import {
   apply,
   center,
@@ -232,11 +233,11 @@ import {
   reviewSync,
   disconnect,
   reconnect,
-} from './data.js?v=tpt1';
-import { prior } from './model.js?v=tpt1';
+} from './data.js?v=opt1';
+import { prior } from './model.js?v=opt1';
 function refresh() {
   const y = scrollY;
-  const options = ['ledger', 'money', 'payouts', 'withdrawals', 'vault'].includes(page)
+  const options = ['ledger', 'options', 'money', 'payouts', 'withdrawals', 'vault'].includes(page)
     ? { category: $('#category')?.value, date: $('#onDate')?.value }
     : ['accounts', 'evals', 'funded', 'live'].includes(page)
       ? { phase: $('#phase')?.value }

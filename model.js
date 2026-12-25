@@ -4,7 +4,7 @@ export const types = {
   payouts: ['Payouts', 'banknote'],
   money: ['Trading costs', 'credit-card'],
   personal: ['Withdrawals', 'wallet'],
-  optx: ['Legacy archive', 'activity'],
+  optx: ['Options P&L', 'chart-candlestick'],
   journal: ['Journal', 'notebook-pen'],
   debts: ['Payoff balances', 'landmark'],
 };
@@ -42,6 +42,7 @@ export const active = (r) => r.stage !== 'failed';
 export const count = (d) => keys.reduce((n, k) => n + d[k].length, 0);
 export const cash = (d) => [
   ...d.payouts.filter(received),
+  ...(d.optx ?? []),
   ...[...d.money, ...d.personal].map((x) => ({ ...x, amt: -x.amt })),
 ];
 export const paid = (d) => Math.max(0, Math.min(d.total, (d.base || 0) + total(d.log || [])));
@@ -363,7 +364,7 @@ export function financialSummary(d = db) {
     costs,
     withdrawals,
     propProfit: Math.round((payouts - costs) * 100) / 100,
-    retainedCash: Math.round((payouts - costs - withdrawals) * 100) / 100,
+    retainedCash: total(cash(d)),
 
     payoffRemaining: total(d.debts.map((r) => ({ amt: r.total - paid(r) }))),
   };

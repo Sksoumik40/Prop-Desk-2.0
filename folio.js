@@ -1,8 +1,8 @@
-import { links } from './intelligence.js?v=tpt1';
+import { links } from './intelligence.js?v=opt1';
 let serial = 0;
-import { badge, rules } from './firms.js?v=tpt1';
-import { risk, combined } from './model.js?v=tpt1';
-import { db, fmt, total, cash, received, paid, active, day, demo, kinds } from './model.js?v=tpt1';
+import { badge, rules } from './firms.js?v=opt1';
+import { risk, combined } from './model.js?v=opt1';
+import { db, fmt, total, cash, received, paid, active, day, demo, kinds } from './model.js?v=opt1';
 import { e, btn } from './ui.js';
 const sum = (r) => r.amt ?? r.pnl ?? 0;
 function group(rows, field = 'date', value = sum) {
@@ -213,6 +213,7 @@ function sheets(page) {
       ['Trading costs', m],
       ['Withdrawals', w],
       ['Before withdrawals', profit],
+      ['Options P&L', db.optx],
     ]
       .map(([name, data], i) => {
         const [part, controls] = period('cash', data, domain);
@@ -225,7 +226,7 @@ function sheets(page) {
             ),
           );
         const diff = byMonth(now) - byMonth(last);
-        return `<div><button title="Current vs previous month · ${money(diff)}" data-do="${['payouts', 'money', 'withdrawals', 'performance'][i]}">${name}${masked ? '' : diff > 0 ? ' ↗' : diff < 0 ? ' ↘' : ''}</button>${controls}<strong>${money(total(part))}</strong>${plot(part, true, timeline)}</div>`;
+        return `<div><button title="Current vs previous month · ${money(diff)}" data-do="${['payouts', 'money', 'withdrawals', 'performance', 'options'][i]}">${name}${masked ? '' : diff > 0 ? ' ↗' : diff < 0 ? ' ↘' : ''}</button>${controls}<strong>${money(total(part))}</strong>${plot(part, true, timeline)}</div>`;
       })
       .join('');
     add(
@@ -252,6 +253,7 @@ function sheets(page) {
       'Cash curve': c,
       'Trading P&L': combined(),
 
+      'Options P&L': db.optx,
       Payouts: p,
       'Trading costs': m,
       Withdrawals: w,
@@ -271,6 +273,10 @@ function sheets(page) {
         '</select>',
     );
     breakdown('Monthly cash flow', c, (x) => x.date.slice(0, 7), 'Net cash after withdrawals');
+  } else if (page === 'options') {
+    trend('Options P&L', 'Realized net', db.optx, true);
+    list[0].content = list[0].content.replace('<div class="focus">', '<div class="focus">' +
+      btn('new:optx', 'Log options P&L', 'plus', 'outline'));
   } else if (page === 'accounts') {
     counts('Active accounts', a.filter(active));
     counts('All accounts', a);
@@ -327,12 +333,13 @@ function sheets(page) {
         );
     }
   } else if (page === 'performance' || page === 'analytics') {
-    trend('Prop profit', 'Before withdrawals', profit);
+    const propOnly = cash({ ...db, personal: [], optx: [] });
+    trend('Prop profit', 'Before withdrawals', propOnly);
     breakdown('Results by phase', combined(), 'phase');
     const evalOnly = l.filter((x) => x.phase === 'eval');
     if (evalOnly.length) trend('Evaluation review', 'Simulated · excluded from P&L', evalOnly);
     trend('Trading calendar', 'Funded · live', combined(), true);
-    breakdown('Net by firm', profit, 'firm');
+    breakdown('Net by firm', propOnly, 'firm');
   }
   const hints = {
     home: [
@@ -607,6 +614,7 @@ export function mount(page, label) {
     travel(n, q);
     deck.querySelectorAll('[data-jump]').forEach((b, k) => b.classList.toggle('here', index === k));
     const end = index === cards.length - 1;
+    deck.querySelector('#explore').hidden = cards.length === 1;
     deck.querySelector('#explore').textContent = end ? '↑ Back to start' : '↓ Scroll to explore';
     deck.querySelector('footer span').textContent = '0' + (index + 1) + '  /  0' + cards.length;
   }
