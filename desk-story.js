@@ -14,8 +14,9 @@ import { e } from "./ui.js";
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 // Softer camera acceleration at each end while keeping the middle moving.
-const glide = t => (smooth(t) + (1 - Math.cos(Math.PI * t)) / 2) / 2;
-const gateMs = 865;
+const glide = (t) => (smooth(t) + (1 - Math.cos(Math.PI * t)) / 2) / 2;
+// The car pulls back to the yacht after the two opening camera moves.
+const cameraMs = (gate) => (gate < 2 ? 865 : 1350);
 const mix = (x, y, t) => x + (y - x) * t;
 
 // Every opening belongs to the outgoing image, measured on a 400 × 225 stage.
@@ -61,6 +62,11 @@ function summary(range, hidden) {
   const curve = [...days]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, n]) => [date, (sum += n)]);
+  const percent = (v, base) =>
+    hidden ? "••••" : ((100 * v) / base).toFixed(1) + "%";
+  const receivedTotal = total(receipts),
+    spent = total(costs);
+  const before = total(cash({ ...db, personal: [] }).filter(within));
   const panels = [];
   function add(
     id,
@@ -92,6 +98,9 @@ function summary(range, hidden) {
       amount(total(receipts)),
       [
         ["Received", receipts.length],
+        ...(spent > 0
+          ? [["Payouts per $1 spent", amount(receivedTotal / spent)]]
+          : []),
         ["Average payout", amount(total(receipts) / receipts.length)],
         [
           "Largest payout",
@@ -102,12 +111,12 @@ function summary(range, hidden) {
       "#a6efdf",
     );
   if (costs.length)
-    add(
-      3,
-      "Money spent",
-      amount(total(costs)),
-      ranked.map(([k, v]) => [k, amount(v / 100)]),
-    );
+    add(3, "Money spent", amount(total(costs)), [
+      ...ranked.map(([k, v]) => [k, amount(v / 100)]),
+      ...(receivedTotal > 0
+        ? [["Costs / payouts", percent(spent, receivedTotal)]]
+        : []),
+    ]);
   if (withdrawn.length)
     add(
       4,
@@ -116,10 +125,10 @@ function summary(range, hidden) {
       [
         ["Withdrawals", withdrawn.length],
         ["Average withdrawal", amount(total(withdrawn) / withdrawn.length)],
-        [
-          "Before withdrawals",
-          amount(total(cash({ ...db, personal: [] }).filter(within))),
-        ],
+        ["Before withdrawals", amount(before)],
+        ...(before > 0
+          ? [["Profit withdrawn", percent(total(withdrawn), before)]]
+          : []),
       ],
       "right",
       "#ffc79b",
@@ -131,6 +140,7 @@ function summary(range, hidden) {
         ? [[k === "live" ? "Live P&L" : "Funded P&L", amount(total(r))]]
         : [];
     });
+    if (options.length) details.push(["Options entries", options.length]);
     if (trades.length && options.length)
       details.push(["Options · separate", amount(total(options))]);
     add(
@@ -155,6 +165,8 @@ function summary(range, hidden) {
       "Positive trading days",
       positive + " of " + sessions.size,
       [
+        ["Positive days", percent(positive, sessions.size)],
+        ["Daily average", amount(total(trades) / sessions.size)],
         ["Best day", amount(Math.max(...sessions.values()) / 100)],
         ["Worst day", amount(Math.min(...sessions.values()) / 100)],
       ],
@@ -169,11 +181,43 @@ function summary(range, hidden) {
       amount(total(cards.map((x) => ({ amt: x.total - paid(x) })))),
       [
         ["Cards", cards.length],
+        ...(total(cards.map((c) => ({ amt: c.total }))) > 0
+          ? [
+              [
+                "Paid off",
+                percent(
+                  total(cards.map((c) => ({ amt: paid(c) }))),
+                  total(cards.map((c) => ({ amt: c.total }))),
+                ),
+              ],
+            ]
+          : []),
         ["Paid", amount(total(cards.map((x) => ({ amt: paid(x) }))))],
       ],
     );
-  if (net.length)
-    add(7, "True net profit", amount(total(net)), [], "center", "#e7cb9c");
+  if (net.length) {
+    // Peak-to-trough decline of cumulative prop cash, including withdrawals.
+    let peak = 0,
+      down = 0;
+    for (const [, balance] of curve) {
+      peak = Math.max(peak, balance);
+      down = Math.max(down, peak - balance);
+    }
+    add(
+      7,
+      "True net profit",
+      amount(total(net)),
+      [
+        ["Peak net cash", amount(peak / 100)],
+        ["Largest cash drop", amount(down / 100)],
+        ...(receivedTotal > 0
+          ? [["Payouts retained", percent(total(net), receivedTotal)]]
+          : []),
+      ],
+      "center",
+      "#e7cb9c",
+    );
+  }
   const path = [
     0,
     "display",
@@ -341,7 +385,7 @@ export function openStory(range, hidden) {
   }
   function portal(c, id, img, p) {
     const [x, y, w, h, r] = gates[id],
-      open = smooth((p - 0.12) / 0.88);
+      open = mix(p, smooth(p), 0.25);
     const left = x * (1 - open),
       top = y * (1 - open),
       width = mix(w, 400, open),
@@ -472,12 +516,14 @@ export function openStory(range, hidden) {
       panel.style.setProperty("--accent", s.accent);
       panel.innerHTML =
         `<div class="dsName">${e(s.name)}</div><div class="dsValue">${e(s.value)}</div>` +
+        '<div class="dsFigures">' +
         s.details
           .map(
             ([k, a]) =>
               `<div class="dsRow"><span>${e(k)}</span><b>${e(a)}</b></div>`,
           )
-          .join("");
+          .join("") +
+        "</div>";
       q(".dsNext").textContent =
         index === panels.length - 1
           ? "Replay ↑"
@@ -586,10 +632,18 @@ export function openStory(range, hidden) {
     // Ease through direction changes instead of reversing at full speed.
     const previous = velocity;
     velocity = mix(previous, dir, 1 - Math.exp(-dt / 42));
-    const step = ((previous + velocity) * dt) / (2 * gatesInStep * gateMs);
-    progress = reduced || dir === 0 || dir * step >= Math.abs(target - progress)
-      ? target
-      : Math.max(0, Math.min(stops.length - 1, progress + step));
+    const position = mix(
+      stops[section],
+      stops[section + 1],
+      progress - section,
+    );
+    const gate = dir > 0 ? Math.floor(position) : Math.ceil(position) - 1;
+    const step =
+      ((previous + velocity) * dt) / (2 * gatesInStep * cameraMs(gate));
+    progress =
+      reduced || dir === 0 || dir * step >= Math.abs(target - progress)
+        ? target
+        : Math.max(0, Math.min(stops.length - 1, progress + step));
     if (Math.abs(progress - target) < 0.0005) progress = target;
     draw(progress);
     if (progress !== target) raf = requestAnimationFrame(tick);

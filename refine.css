@@ -511,3 +511,15 @@ body .welcome {
  #deskFilm .dsPanel[data-shot="1"] .dsRow{width:25vw}
  #deskFilm .dsPanel[data-shot="2"] .dsRow{width:29vw}
 }
+#deskFilm .dsPanel[data-side=center]{top:28%}
+#deskFilm .dsPanel[data-side=center] .dsValue{margin:0 0 .12em}
+#deskFilm [data-side=center] .dsFigures{display:flex;justify-content:center;gap:3vw}
+#deskFilm [data-side=center] .dsRow{width:auto;min-width:15vw;flex-direction:column;gap:.2em;font-size:clamp(12px,1.2vw,24px)}
+#deskFilm [data-side=center] .dsRow b{font-size:1.28em}
+#deskFilm [data-shot="3"] .dsRow{padding:.38em 0}
+@media(max-aspect-ratio:1/1){
+ #deskFilm [data-side=center] .dsFigures{gap:1vw}
+ #deskFilm [data-side=center] .dsRow{width:29vw;font-size:clamp(9px,2.7vw,15px)}
+ #deskFilm [data-side=center] .dsRow span{white-space:normal}
+ #deskFilm [data-side=center] .dsRow b{font-size:1.1em;overflow-wrap:anywhere}
+}
