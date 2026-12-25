@@ -18,10 +18,7 @@ const mix = (x, y, t) => x + (y - x) * t;
 // Every opening belongs to the outgoing image, measured on a 400 × 225 stage.
 // The image inside it is also the next camera stop, in either direction.
 const gates = {
-  0: [90, 34, 223, 136, 4],
-  case: [233, 69, 103, 47, 3],
-  1: [205, 76, 122, 31, 9],
-  2: [288, 95, 59, 45, 5],
+  2: [340, 93, 48, 115, 5],
   8: [141, 22, 122, 53, 3],
   3: [261, 52, 98, 59, 1],
   4: [113, 41, 36, 81, 16],
@@ -90,7 +87,14 @@ function summary(range, hidden) {
       2,
       "Payouts",
       amount(total(receipts)),
-      [["Received", receipts.length]],
+      [
+        ["Received", receipts.length],
+        ["Average payout", amount(total(receipts) / receipts.length)],
+        [
+          "Largest payout",
+          amount(receipts.reduce((max, r) => Math.max(max, r.amt), 0)),
+        ],
+      ],
       "left",
       "#a6efdf",
     );
@@ -107,6 +111,8 @@ function summary(range, hidden) {
       "Withdrawals",
       amount(total(withdrawn)),
       [
+        ["Withdrawals", withdrawn.length],
+        ["Average withdrawal", amount(total(withdrawn) / withdrawn.length)],
         [
           "Before withdrawals",
           amount(total(cash({ ...db, personal: [] }).filter(within))),
@@ -145,7 +151,10 @@ function summary(range, hidden) {
       6,
       "Positive trading days",
       positive + " of " + sessions.size,
-      [],
+      [
+        ["Best day", amount(Math.max(...sessions.values()) / 100)],
+        ["Worst day", amount(Math.min(...sessions.values()) / 100)],
+      ],
       "left",
       "#bce8ef",
     );
@@ -164,8 +173,9 @@ function summary(range, hidden) {
     add(7, "True net profit", amount(total(net)), [], "center", "#e7cb9c");
   const path = [
     0,
-    "case",
+    "display",
     1,
+    "wide",
     2,
     8,
     3,
@@ -302,7 +312,7 @@ export function openStory(range, hidden) {
       const id = path[i],
         img = images[id];
       if (!img) continue;
-      if (![0, "case", 1, 3, 5, 10].includes(id) || !textures[path[i + 1]]) {
+      if (![3, 5, 10].includes(id) || !textures[path[i + 1]]) {
         textures[id] = img;
         continue;
       }
@@ -319,9 +329,10 @@ export function openStory(range, hidden) {
   }
   function resize() {
     if (!ready) return;
-    const scale = Math.min(devicePixelRatio || 1, 2, 2304 / root.clientWidth);
+    const scale = Math.min(devicePixelRatio || 1, 2, 3200 / root.clientWidth);
     canvas.width = Math.round(root.clientWidth * scale);
     canvas.height = Math.round(root.clientHeight * scale);
+    ctx.imageSmoothingQuality = "medium";
     draw(progress);
   }
   function portal(c, id, img, p) {
@@ -333,21 +344,7 @@ export function openStory(range, hidden) {
       height = mix(h, 225, open);
     c.save();
     c.beginPath();
-    if (id === 1) {
-      const points = [
-        [191, 106],
-        [244, 76],
-        [331, 76],
-        [306, 106],
-      ];
-      points.forEach(([a, b], j) =>
-        c.lineTo(
-          mix(a, j > 1 ? 400 : 0, open),
-          mix(b, j === 0 || j === 3 ? 225 : 0, open),
-        ),
-      );
-      c.closePath();
-    } else c.roundRect(left, top, width, height, r * (1 - open));
+    c.roundRect(left, top, width, height, r * (1 - open));
     c.clip();
     c.globalAlpha =
       ([0, 3, 10].includes(id)
@@ -367,9 +364,83 @@ export function openStory(range, hidden) {
     c.drawImage(img, dx - 200 * fit, dy - 112.5 * fit, 400 * fit, 225 * fit);
     c.restore();
   }
+  // One registered stern, at three camera distances. Keep the high-detail
+  // garage inset fixed in yacht coordinates so the wheels never slide.
+  function garageDetail() {
+    const tile = document.createElement("canvas");
+    const img = images[1];
+    tile.width = img.naturalWidth;
+    tile.height = img.naturalHeight;
+    const c = tile.getContext("2d");
+    c.scale(tile.width / 265, tile.height / 149.0625);
+    c.drawImage(img, 0, 0, 265, 149.0625);
+    // Blend along the shadowed walls and floor, outside the vehicle silhouette.
+    c.globalCompositeOperation = "destination-in";
+    for (const g of [
+      c.createLinearGradient(85, 0, 255, 0),
+      c.createLinearGradient(0, 45, 0, 107),
+    ]) {
+      g.addColorStop(0, "transparent");
+      g.addColorStop(0.095, "black");
+      g.addColorStop(0.91, "black");
+      g.addColorStop(1, "transparent");
+      c.fillStyle = g;
+      c.fillRect(0, 0, 265, 150);
+    }
+    return tile;
+  }
+  function stern(c) {
+    c.drawImage(images[2], 0, 0, 400, 225);
+    textures.detail ??= garageDetail();
+    c.drawImage(textures.detail, 44.5, 63, 265, 149.0625);
+  }
+  function harbour(c, t) {
+    // Pull out from the dry garage to water level, then approach the stairs.
+    const scale = t <= 1 ? mix(1.75, 1, t) : mix(1, 1.58, t - 1);
+    const left = t <= 1 ? mix(70, 0, t) : mix(0, 400 - 400 / scale, t - 1);
+    const top = t <= 1 ? mix(72, 0, t) : mix(0, 13, t - 1);
+    c.save();
+    c.scale(scale, scale);
+    c.translate(-left, -top);
+    stern(c);
+    c.restore();
+  }
+  function monitor(p) {
+    const frame = [143, 68, 112, 63];
+    const [x, y, w, h] = frame;
+    const zoom = Math.pow(400 / w, p);
+    ctx.save();
+    ctx.translate(200, 112.5);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-mix(200, x + w / 2, p), -mix(112.5, y + h / 2, p));
+    ctx.drawImage(images[0], 0, 0, 400, 225);
+    ctx.drawImage(images.case, 34, 70, 105, 59);
+    ctx.drawImage(images[4], 259, 70, 105, 59);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.translate(x, y);
+    ctx.scale(w / 400, h / 225);
+    harbour(ctx, 0);
+    ctx.restore();
+    ctx.restore();
+  }
   function paintStep(n, p) {
     const id = path[n],
       next = textures[path[n + 1]];
+    if (id === 0 || id === "display") {
+      monitor(id === 0 ? p * 0.38 : 0.38 + p * 0.62);
+      return;
+    }
+    if (id === 1 || id === "wide") {
+      harbour(ctx, id === 1 ? p : 1 + p);
+      return;
+    }
+    if (id === 2 && !p) {
+      harbour(ctx, 2);
+      return;
+    }
     if (!next || !p) {
       ctx.drawImage(textures[id], 0, 0, 400, 225);
       return;
@@ -380,7 +451,8 @@ export function openStory(range, hidden) {
     ctx.translate(x + w / 2, y + h / 2);
     ctx.scale(zoom, zoom);
     ctx.translate(-x - w / 2, -y - h / 2);
-    ctx.drawImage(images[id], 0, 0, 400, 225);
+    if (id === 2) harbour(ctx, 2);
+    else ctx.drawImage(images[id], 0, 0, 400, 225);
     portal(ctx, id, next, p);
     ctx.restore();
   }
@@ -392,6 +464,7 @@ export function openStory(range, hidden) {
       index = near;
       const s = panels[index];
       panel.dataset.side = s.side;
+      panel.dataset.shot = s.id;
       panel.style.setProperty("--accent", s.accent);
       panel.innerHTML =
         `<div class="dsName">${e(s.name)}</div><div class="dsValue">${e(s.value)}</div>` +
@@ -433,9 +506,13 @@ export function openStory(range, hidden) {
     ctx.beginPath();
     ctx.rect(0, 0, 400, 225);
     ctx.clip();
+    // The display is a fly-through, never a pause. The wide reveal has no
+    // scroll stop of its own. Reverse travel evaluates the same camera.
     const pos = reduced
       ? stops[near]
-      : Math.floor(position) + smooth(position % 1);
+      : position < 2
+        ? 2 * smooth(position / 2)
+        : Math.floor(position) + smooth(position % 1);
     paintStep(Math.floor(pos), pos % 1);
     // Reflected light follows camera position, including on the return trip.
     if (!reduced) {
@@ -454,21 +531,21 @@ export function openStory(range, hidden) {
         ctx.restore();
       };
       const focus = (id) => 1 - smooth(Math.abs(pos - path.indexOf(id)) * 2.65);
-      const travel = pos - path.indexOf(2);
-      if (focus(2) > 0)
+      const travel = pos - path.indexOf("wide");
+      if (focus("wide") > 0)
         for (let j = 0; j < 36; j++) {
           gleam(
             125 + ((j * 47) % 262) + travel * 25,
-            163 + ((j * 109) % 58),
+            184 + ((j * 109) % 40),
             1.4,
-            focus(2) * Math.cos(j + travel * 16) ** 8 * 0.8,
+            focus("wide") * Math.cos(j + travel * 16) ** 8 * 0.8,
             "#b3ffe9",
             5,
           );
         }
       gleam(245, 30, 12, focus(9) * 0.9, "#ff5947");
-      gleam(298, 134, 7, focus(1) * 0.47, "#b8ecff", 3);
-      gleam(151, 135, 5, focus(1) * 0.38, "#cdefff", 2);
+      gleam(261, 116, 7, focus(1) * 0.47, "#b8ecff", 3);
+      gleam(165, 116, 5, focus(1) * 0.38, "#cdefff", 2);
     }
     ctx.restore();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -531,7 +608,9 @@ export function openStory(range, hidden) {
       const img = new Image();
       images[id] = img;
       img.src =
-        id === "case" ? "./art/carbon.webp" : "./art/story/" + id + ".webp";
+        id === "case"
+          ? "./art/carbon.webp"
+          : "./art/story/" + id + ".webp?v=ds2";
       await img.decode();
     }),
   )

@@ -506,3 +506,8 @@ body .welcome {
 }
 #deskFilm .dsBottom[hidden]{display:none} #deskFilm .dsRow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #deskFilm .dsSteps button:after{width:100%}
+@media(min-aspect-ratio: 1/1){#deskFilm .dsPanel[data-side=title]{top:18%} #deskFilm .dsPanel[data-side=title] .dsValue{font-size:min(3.6vw,6vh);margin:0} #deskFilm .dsPanel[data-side=title] .dsName{display:none}}
+@media(min-aspect-ratio: 1/1){
+ #deskFilm .dsPanel[data-shot="1"] .dsRow{width:25vw}
+ #deskFilm .dsPanel[data-shot="2"] .dsRow{width:29vw}
+}
