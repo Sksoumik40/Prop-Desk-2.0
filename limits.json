@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-24",
+  "date": "2026-12-25",
   "rows": {
     "Take Profit Trader|Classic|25K": [
       1500,
@@ -45,21 +45,6 @@
       9000,
       4500,
       50
-    ],
-    "Topstep|Trading Combine|50K": [
-      3000,
-      2000,
-      null
-    ],
-    "Topstep|Trading Combine|100K": [
-      6000,
-      3000,
-      null
-    ],
-    "Topstep|Trading Combine|150K": [
-      9000,
-      4500,
-      null
     ],
     "FTMO Futures|Growth|50K": [
       3000,
