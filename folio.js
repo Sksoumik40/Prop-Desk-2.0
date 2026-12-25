@@ -533,6 +533,20 @@ export function mount(page, label) {
       brief.dataset.do = 'brief';
       brief.textContent = 'Briefing';
       deck.querySelector('header span').after(brief);
+      const story = document.createElement('button');
+      story.className = 'openStory';
+      story.textContent = 'Desk Story ↗';
+      story.onclick = async () => {
+        story.disabled = true;
+        try {
+          const { openStory } = await import('./desk-story.js?v=ds1');
+          if (story.isConnected) openStory(rangeMap.get('cash'), masked);
+        } catch (err) {
+          story.textContent = 'Retry story ↗';
+          console.error(err);
+        } finally { story.disabled = false; }
+      };
+      deck.querySelector('header').append(story);
     }
     measure();
     pos = index;
