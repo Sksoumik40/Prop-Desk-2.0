@@ -23,11 +23,10 @@ const mix = (x, y, t) => x + (y - x) * t;
 const screens = {
   0: [143, 68, 112, 63, 1], // Ultrawide monitor
   1: [249.5, 11.5, 118, 64, 0], // Recessed print behind the car
-  2: [245, 50, 48, 32, 0], // Salon glazing, between the mullions
   3: [243, 35.5, 91.5, 48, 1], // Deck television
-  4: [117, 44, 24, 69, 6], // Aircraft entrance
-  5: [279, 1, 117, 127, 50], // Cabin window
-  9: [156, 174, 16, 9, 0], // Waterfront tower
+  4: [112, 39, 40, 84, 6], // Aircraft entrance
+  5: [277, 0, 120, 135, 50], // Cabin window
+  9: [151, 166, 32, 18, 0], // Waterfront tower
   6: [243, 105, 102, 17, 0], // Trading desk display
   11: [179, 75, 44, 44, 22], // Circular vault inset
   7: [42, 45, 25, 70, 0], // Framed print on the lounge wall
@@ -112,12 +111,18 @@ function summary(range, hidden) {
       "#a6efdf",
     );
   if (costs.length)
-    add(3, "Money spent", amount(total(costs)), [
-      ...ranked.map(([k, v]) => [k, amount(v / 100)]),
-      ...(receivedTotal > 0
-        ? [["Costs / payouts", percent(spent, receivedTotal)]]
-        : []),
-    ]);
+    add(
+      3,
+      "Money spent",
+      amount(total(costs)),
+      [
+        ...ranked.map(([k, v]) => [k, amount(v / 100)]),
+        ...(receivedTotal > 0
+          ? [["Costs / payouts", percent(spent, receivedTotal)]]
+          : []),
+      ],
+      "right",
+    );
   if (withdrawn.length)
     add(
       4,
@@ -131,7 +136,7 @@ function summary(range, hidden) {
           ? [["Profit withdrawn", percent(total(withdrawn), before)]]
           : []),
       ],
-      "right",
+      "left",
       "#ffc79b",
     );
   if (trades.length || options.length) {
@@ -149,7 +154,7 @@ function summary(range, hidden) {
       trades.length ? "Trading P&L" : "Options P&L",
       amount(total(trades.length ? trades : options)),
       details,
-      "left",
+      "right",
       "#bcd4ff",
     );
   }
@@ -219,7 +224,7 @@ function summary(range, hidden) {
       "#e7cb9c",
     );
   }
-  const path = [0, 1, 2, 3, 4, 5, 9, 6, ...(cards.length ? [11] : []), 7];
+  const path = [0, 1, 3, 4, 5, 9, 6, ...(cards.length ? [11] : []), 7];
   return { panels, path, curve: hidden ? [] : curve };
 }
 
@@ -325,9 +330,22 @@ export function openStory(range, hidden) {
       );
     }
   };
+  const display = document.createElement("canvas");
+  display.width = 840;
+  display.height = 472;
   function rebuild() {
     ({ panels, path, curve } = summary(range, hidden));
-    stops = panels.map((p) => path.indexOf(p.id));
+    const screen = display.getContext("2d");
+    screen.fillStyle = "#090f11";
+    screen.fillRect(0, 0, 840, 472);
+    screen.textAlign = "center";
+    screen.fillStyle = "#ebd6ae";
+    screen.font = "44px Georgia, serif";
+    screen.fillText("Prop Desk", 420, curve.length ? 135 : 250);
+    if (curve.length) plot(screen, 840, 472, curve, 1, true);
+    // Keep financial panel IDs and styling independent of the photographs.
+    const scenes = { 2: 3, 3: 4, 4: 5, 5: 9 };
+    stops = panels.map(({ id }) => path.indexOf(scenes[id] ?? id));
     index = -1;
     scroll.innerHTML = "<div></div>".repeat(
       panels.length === 1 ? 1 : 3 * panels.length,
@@ -355,14 +373,63 @@ export function openStory(range, hidden) {
     ctx.imageSmoothingQuality = "medium";
     draw(progress);
   }
+  // The corner office is the illuminated top storey. Continue its glass
+  // facade down to the foreground so the sill never hangs above the city.
+  function tower() {
+    ctx.save();
+    ctx.translate(151, 166);
+    const glass = ctx.createLinearGradient(0, 0, 32, 0);
+    glass.addColorStop(0, "#152438");
+    glass.addColorStop(0.3, "#060c18");
+    glass.addColorStop(0.65, "#243048");
+    glass.addColorStop(1, "#090d16");
+    ctx.fillStyle = "#090b13";
+    ctx.fillRect(-0.55, -0.65, 33.1, 60);
+    ctx.fillStyle = "#494243";
+    ctx.fillRect(-0.55, -0.65, 33.1, 0.14);
+    ctx.fillStyle = "#151725";
+    ctx.beginPath();
+    ctx.moveTo(32.55, -0.65);
+    ctx.lineTo(38, 2.3);
+    ctx.lineTo(38, 60);
+    ctx.lineTo(32.55, 60);
+    ctx.fill();
+    for (let row = 0; row < 6; row++) {
+      const top = 18.3 + row * 7;
+      ctx.fillStyle = glass;
+      ctx.fillRect(0, top, 32, 6.1);
+      for (let col = 0; col < 10; col++) {
+        const x = col * 3.2;
+        if ((col * 7 + row * 3) % 11 < 3) {
+          const light = ctx.createLinearGradient(x, top, x + 0.7, top + 6);
+          light.addColorStop(0, "#d8a669");
+          light.addColorStop(0.23, "#634329");
+          light.addColorStop(0.75, "#171523");
+          light.addColorStop(1, "#302c2d");
+          ctx.fillStyle = light;
+          ctx.fillRect(x, top, 3.1, 5.8);
+          ctx.fillStyle = "#f7cf94";
+          ctx.fillRect(x, top + 0.22, 3.1, 0.19);
+        }
+        ctx.fillStyle = "#050b14";
+        ctx.fillRect(x, top, 0.15, 6.1);
+        ctx.fillRect(x, top + 1.55, 3.2, 0.08);
+        ctx.fillRect(x, top + 4.9, 3.2, 0.08);
+        ctx.fillStyle = "#c3d3ed33";
+        ctx.fillRect(x + 0.15, top, 0.05, 6.1);
+      }
+    }
+    ctx.restore();
+  }
   // A single camera traverses nested photographs. The outer bezel stays
   // in world coordinates. Only the contents visible through it are rendered.
   function paintStep(n, p, depth = 0) {
     const id = path[n % path.length];
     const [x, y, w, h, r] = screens[id],
       cx = x + w / 2,
-      cy = y + h / 2;
-    const end = Math.max(400 / w, 225 / h) * (r > 8 ? 1.35 : 1.04);
+      cy = id === 4 ? 72 : y + h / 2;
+    const end =
+      id === 4 ? 22 : Math.max(400 / w, 225 / h) * (r > 8 ? 1.35 : 1.04);
     const z = end ** p,
       travel = (z - 1) / (end - 1);
     ctx.save();
@@ -373,13 +440,35 @@ export function openStory(range, hidden) {
     ctx.scale(z, z);
     ctx.translate(-cx, -cy);
     ctx.drawImage(images[id], 0, 0, 400, 225);
+    if (id === 9) tower();
     if (id === 0) {
       ctx.drawImage(images.case, 34, 70, 105, 59);
-      ctx.drawImage(images[4], 259, 70, 105, 59);
+      ctx.drawImage(display, 259, 70, 105, 59);
     }
     if (depth < 4) {
       ctx.beginPath();
-      if (id === 7) {
+      if (id === 4) {
+        // Trace the open doorway, keeping the stair rail in front.
+        ctx.moveTo(112, 39);
+        ctx.lineTo(130, 42);
+        ctx.bezierCurveTo(146, 47, 154, 90, 146, 114);
+        ctx.lineTo(119, 87);
+        ctx.quadraticCurveTo(120, 56, 112, 39);
+        ctx.closePath();
+        ctx.moveTo(119, 91);
+        ctx.lineTo(144, 116);
+        ctx.lineTo(144, 123);
+        ctx.lineTo(118, 123);
+        ctx.closePath();
+      } else if (id === 5) {
+        // Follow the cabin window gasket instead of drawing over the trim.
+        ctx.moveTo(291, 0);
+        ctx.lineTo(372, 0);
+        ctx.bezierCurveTo(405, 24, 412, 138, 357, 135);
+        ctx.bezierCurveTo(322, 133, 299, 130, 290, 115);
+        ctx.bezierCurveTo(275, 92, 270, 26, 291, 0);
+        ctx.closePath();
+      } else if (id === 7) {
         // Follow the perspective of the existing frame and leave the lamp exposed.
         ctx.moveTo(42, 45);
         ctx.lineTo(67, 60);
@@ -407,7 +496,7 @@ export function openStory(range, hidden) {
       const size =
         Math.max(
           coverage(w / 400, cx / 200 - 1),
-          coverage(h / 225, cy / 112.5 - 1),
+          coverage((id === 4 ? 104 : h) / 225, cy / 112.5 - 1),
         ) / z;
       ctx.translate(cx, cy);
       ctx.scale(size, size);
@@ -556,7 +645,7 @@ export function openStory(range, hidden) {
   );
   scroll.focus();
   Promise.all(
-    [0, 1, 2, 3, 4, 5, 6, 7, 9, 11, "case"].map(async (id) => {
+    [0, 1, 3, 4, 5, 6, 7, 9, 11, "case"].map(async (id) => {
       const img = new Image();
       images[id] = img;
       img.src =
