@@ -1,4 +1,6 @@
-import { db, paid, fmt } from './model.js?v=prop2';
+import { inspectChart } from './chart-tools.js?v=1';
+import { muted } from './ui.js';
+import { db, paid } from './model.js?v=prop2';
 const layoutKey = 'pd.dashboard.layout';
 const charts =
   '.trend,.ranks,.candles,.ibars,.marketFrame,.heatmap,.rollChart,.allocChart,.reportLine,.candlebook,.yearmap,.falls,.treemap,.plates';
@@ -20,12 +22,16 @@ function expand(plot) {
   if (copy.matches('.treemap,.falls,.yearmap,.candlebook,.plates'))
     heading.textContent = plot.closest('details')?.querySelector('summary')?.textContent || 'Report';
   if (copy.matches('.reportLine'))
-    heading.textContent = plot.previousElementSibling?.previousElementSibling?.textContent || 'Account history';
+    heading.textContent =
+      plot.previousElementSibling?.previousElementSibling?.textContent || 'Account history';
   copy.querySelectorAll('[data-do]').forEach((b) => b.addEventListener('click', () => d.close()));
+  copy.querySelectorAll('.guide').forEach((el) => el.remove());
+  copy.classList.remove('reshaping');
   d.append(close, heading, copy);
   document.body.append(d);
   d.onclose = () => d.remove();
   d.showModal();
+  if (plot.matches('.trend')) inspectChart(d, plot, copy);
   close.focus();
 }
 function arrange(grid) {
@@ -50,7 +56,16 @@ function arrange(grid) {
       b = order.indexOf(j);
     if (a < 0 || b < 0) return;
     [order[a], order[b]] = [order[b], order[a]];
+    const boxes = cards.map((c) => c.getBoundingClientRect());
     paint();
+    if (!muted() && !document.body.classList.contains('still'))
+      cards.forEach((c, n) => {
+        const b = c.getBoundingClientRect();
+        c.animate(
+          [{ translate: boxes[n].x - b.x + 'px ' + (boxes[n].y - b.y) + 'px' }, { translate: '0 0' }],
+          { duration: 340, easing: 'ease-out' },
+        );
+      });
     localStorage.setItem(layoutKey, JSON.stringify(order));
   }
   let dragged;
@@ -59,9 +74,13 @@ function arrange(grid) {
     grip.className = 'grip';
     grip.textContent = '⠿';
     grip.title = 'Drag to swap or click to move right';
-    grip.setAttribute('aria-label', 'Move ' + c.querySelector('button').textContent + ' one position forward');
+    grip.setAttribute(
+      'aria-label',
+      'Move ' + c.querySelector('button').textContent + ' one position forward',
+    );
     grip.onclick = () => {
-      swap(i, order[(order.indexOf(i) + 1) % order.length]);
+      const active = order.filter((id) => cards[id].style.display !== 'none');
+      if (active.length > 1) swap(i, active[(active.indexOf(i) + 1) % active.length]);
       grip.focus();
     };
     c.prepend(grip);
@@ -84,20 +103,26 @@ function arrange(grid) {
 function animate(el) {
   const final = el.textContent;
   if (!/^-?\$[\d,]+\.\d\d$/.test(final) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const value = Number(final.replace(/[$,]/g, ''));
-  if (!value) {
-    el.classList.add('zero');
-    return;
+  el.innerHTML = final.replace(/(\$|\.\d\d$)/g, '<em>$1</em>');
+  if (document.body.classList.contains('still')) return;
+  const parts = [...el.childNodes];
+  for (const piece of parts) {
+    if (piece.nodeType !== 3) continue;
+    const digits = document.createDocumentFragment();
+    for (const ch of piece.textContent) {
+      if (!/\d/.test(ch)) {
+        digits.append(ch);
+        continue;
+      }
+      const cell = document.createElement('span');
+      cell.className = 'wheelDigit';
+      cell.textContent = ch;
+      cell.dataset.prior = String((+ch + 9) % 10);
+      digits.append(cell);
+    }
+    piece.replaceWith(digits);
   }
-  const start = performance.now();
-  function tick(now) {
-    if (!el.isConnected) return;
-    const t = Math.min(1, Math.max(0, (now - start) / 440));
-    el.textContent = t === 1 ? final : fmt(value * (1 - (1 - t) ** 3));
-    if (t < 1) requestAnimationFrame(tick);
-    else el.innerHTML = final.replace(/(\$|\.\d\d$)/g, '<em>$1</em>');
-  }
-  requestAnimationFrame(tick);
+  el.querySelectorAll('.wheelDigit').forEach((d, i) => (d.style.animationDelay = i * 27 + 'ms'));
 }
 function countdown() {
   const cards = db.debts.filter((a) => a.cardBalance === true && a.total > paid(a));
@@ -179,20 +204,20 @@ function update() {
       plot.before(btn);
       return;
     }
-    if(plot.parentElement.matches('.focus')){
-      const host=plot.parentElement
-      const bar=host.querySelector(':scope > .quick') || host.querySelector(':scope > .period')
-      if(bar){
-        btn.classList.add('inlineExpand')
-        bar.append(btn)
-        return
+    if (plot.parentElement.matches('.focus')) {
+      const host = plot.parentElement;
+      const bar = host.querySelector(':scope > .quick') || host.querySelector(':scope > .period');
+      if (bar) {
+        btn.classList.add('inlineExpand');
+        bar.append(btn);
+        return;
       }
-      const tools=document.createElement('div')
-      tools.className='plotActions'
-      btn.classList.add('inlineExpand')
-      tools.append(btn)
-      plot.before(tools)
-      return
+      const tools = document.createElement('div');
+      tools.className = 'plotActions';
+      btn.classList.add('inlineExpand');
+      tools.append(btn);
+      plot.before(tools);
+      return;
     }
     plot.parentElement.classList.add('plotHost');
     plot.before(btn);
@@ -203,9 +228,10 @@ function update() {
 new MutationObserver((records) => {
   if (records.some((r) => [...r.addedNodes].some((x) => x.nodeType === 1))) update();
 }).observe(document.querySelector('#main'), { childList: true, subtree: true });
-let tip, hot, guide;
+let tip, hot, guide, horizontal;
 function hideTip() {
   guide?.remove();
+  horizontal?.remove();
   hot?.classList.remove('hot');
   tip?.remove();
   hot = null;
@@ -218,16 +244,18 @@ document.addEventListener('pointermove', (ev) => {
   }
   const rect = chart.getBoundingClientRect(),
     x = ((ev.clientX - rect.left) * 600) / rect.width;
-  const pt = [...chart.querySelectorAll('g[data-tip]')].reduce(
-    (a, g) =>
-      Math.abs(g.lastElementChild.cx.baseVal.value - x) <
-      Math.abs((a?.lastElementChild.cx.baseVal.value ?? 1e5) - x)
-        ? g
-        : a,
-    null,
-  );
-  if (!pt) return;
-  if (pt !== hot) {
+  const pt =
+    ev.target.closest('g[data-tip]') ||
+    [...chart.querySelectorAll('g[data-tip]')].reduce(
+      (a, g) =>
+        Math.abs(g.lastElementChild.cx.baseVal.value - x) <
+        Math.abs((a?.lastElementChild.cx.baseVal.value ?? 1e5) - x)
+          ? g
+          : a,
+      null,
+    );
+  if (!pt) return hideTip();
+  if (pt !== hot || !tip?.isConnected) {
     hideTip();
     hot = pt;
     pt.classList.add('hot');
@@ -240,13 +268,27 @@ document.addEventListener('pointermove', (ev) => {
       y2: 280,
     }))
       guide.setAttribute(k, v);
-    chart.append(guide);
+    horizontal = guide.cloneNode();
+    horizontal.setAttribute('x1', 10);
+    horizontal.setAttribute('x2', 590);
+    for (const y of ['y1', 'y2']) horizontal.setAttribute(y, pt.lastElementChild.cy.baseVal.value);
+    chart.append(guide, horizontal);
     tip = document.createElement('div');
     tip.className = 'chartHint';
-    tip.textContent = pt.dataset.tip;
+    tip.textContent = pt.dataset.tip.split(' · ').join('\n');
     (chart.closest('dialog') || document.body).append(tip);
   }
   tip.style.left = Math.max(4, Math.min(innerWidth - tip.offsetWidth - 5, ev.clientX + 10)) + 'px';
-  tip.style.top = Math.max(4, ev.clientY - 50) + 'px';
+  tip.style.top =
+    Math.max(4, Math.min(innerHeight - tip.offsetHeight - 4, ev.clientY - tip.offsetHeight - 10)) + 'px';
 });
-for (const evt of ['click', 'wheel', 'pointerleave', 'keydown']) document.addEventListener(evt, hideTip, true);
+for (const evt of ['click', 'wheel', 'contextmenu', 'keydown']) document.addEventListener(evt, hideTip, true);
+// A morph moves SVG children under a stationary cursor. Only leaving
+// the chart itself should dismiss its crosshair.
+document.addEventListener(
+  'pointerleave',
+  (ev) => {
+    if (ev.target === document || ev.target === hot?.ownerSVGElement) hideTip();
+  },
+  true,
+);

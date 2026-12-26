@@ -1,0 +1,788 @@
+/* Surface hierarchy and shared light */
+body[data-page] #workspace {
+  background-image:
+    radial-gradient(ellipse at 92% 0, rgba(var(--daywash, 190, 180, 155), 0.065), transparent 53%),
+    radial-gradient(ellipse at 18% 96%, rgba(var(--netwash, 120, 145, 135), 0.055), transparent 49%);
+  background-attachment: fixed;
+}
+body.masked {
+  --netwash: 160, 162, 175 !important;
+}
+#sidebar #head {
+  background-image:
+    linear-gradient(125deg, #ffffff04, transparent 38%),
+    repeating-linear-gradient(45deg, #ffffff02 0 1px, transparent 1px 4px);
+}
+#main :is(.stat, .mini > div, .deskChapter, .gauge, [data-card]),
+#editor .flipFace {
+  --light: transparent;
+  --shade: color-mix(in srgb, var(--ink) 2%, transparent);
+  background-image:
+    radial-gradient(290px circle at var(--mx, 50%) var(--my, 0%), var(--light), transparent),
+    linear-gradient(120deg, var(--shade), transparent 70%);
+  box-shadow:
+    inset 0 1px #fff1,
+    0 6px 16px #0001;
+  transition:
+    box-shadow 0.32s,
+    border-color 0.32s,
+    translate 0.3s;
+}
+body #main .lit,
+body #editor .lit {
+  --light: color-mix(in srgb, var(--gold) 7%, transparent);
+  border-color: color-mix(in srgb, var(--gold) 38%, transparent);
+  box-shadow:
+    inset 0 1px #fff2,
+    0 10px 27px #0002;
+}
+#main .mini > div {
+  padding: 6px 8px;
+  border: 1px solid var(--edge);
+  border-top-color: color-mix(in srgb, var(--ink) 32%, transparent);
+  border-radius: 4px 13px;
+  min-width: 0;
+}
+#deck .mini {
+  gap: 1cqw;
+}
+#deck .leaf h2 {
+  background: linear-gradient(104deg, transparent 37%, #efd8acaa 47%, transparent 58%) 150% 100%/240% 1px
+    no-repeat;
+}
+#deck .leaf:not([inert]) h2 {
+  animation: satin 16s ease-in-out infinite;
+}
+@keyframes satin {
+  0%,
+  78% {
+    background-position: 150% 100%;
+  }
+  100% {
+    background-position: -50% 100%;
+  }
+}
+#main .focus > .trend,
+.plotView > .trend {
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  box-shadow:
+    inset 0 1px #fff2,
+    inset 0 -1px #fff1;
+}
+#editor,
+.deskMenu,
+.chartHint,
+body #choice {
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(22px) saturate(115%);
+  border: 1px solid var(--edge);
+  box-shadow:
+    0 25px 70px #0005,
+    inset 0 1px #fff2;
+}
+#primary button svg,
+#sidebar .commands svg {
+  transition: transform 0.28s;
+  color: inherit;
+}
+#primary button:is(:hover, :focus-visible) svg,
+#sidebar .commands button:hover svg {
+  transform: translateY(-1px) rotate(-7deg) scale(1.14);
+  color: var(--gold);
+}
+:is(#main, #editor, #head, .plotView) button:active {
+  scale: 0.972;
+  filter: brightness(1.12);
+}
+#primary button.current {
+  box-shadow: inset 2px 0 var(--gold);
+}
+body span.seal {
+  background-image: linear-gradient(150deg, #fff3, transparent 49%, #0002);
+  box-shadow:
+    inset 0 1px 2px #fff3,
+    inset 0 -1px 2px #0004,
+    0 2px 6px #0002;
+  outline: 1px solid color-mix(in srgb, var(--tint) 43%, transparent);
+  outline-offset: 1px;
+}
+#clocks {
+  gap: 5px;
+  padding: 0;
+  justify-content: space-evenly;
+}
+#clocks span {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 5px;
+  align-items: center;
+  letter-spacing: 0.06em;
+  font-size: 9px;
+}
+body #clocks b {
+  font-size: clamp(10px, 0.82vw, 13px);
+}
+.timepiece {
+  grid-row: 1/3;
+  display: block;
+  width: 26px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #b39a72;
+  position: relative;
+  background:
+    radial-gradient(circle, var(--bg) 55%, transparent 57%),
+    repeating-conic-gradient(#b39a72 0deg 2deg, transparent 3deg 30deg);
+  box-shadow: inset 0 0 5px #0007;
+}
+.timepiece i {
+  position: absolute;
+  bottom: 50%;
+  left: 49%;
+  width: 1.5px;
+  height: 25%;
+  transform-origin: bottom center;
+  background: var(--ink);
+}
+.timepiece i:nth-child(2) {
+  height: 38%;
+  width: 1px;
+}
+.timepiece i:last-child {
+  background: #cb8e69;
+  height: 45%;
+  width: 1px;
+}
+@media (min-width: 811px) and (max-width: 1180px) {
+  .timepiece {
+    width: 20px;
+  }
+  #clocks span {
+    column-gap: 3px;
+  }
+}
+@media (min-width: 811px) {
+  body #workspace,
+  body #sidebar {
+    transition-duration: 0.43s;
+    transition-timing-function: cubic-bezier(0.24, 0.77, 0.19, 1);
+  }
+  .deepFocus #sidebar {
+    transform: translateX(-102%);
+  }
+  .deepFocus #workspace {
+    margin-left: 0;
+  }
+  .deepFocus #workspace:before {
+    left: 0;
+  }
+}
+.deepFocus #deck header > *:not(.focusDesk),
+.deepFocus #expandRail,
+.deepFocus #mobile-bar {
+  display: none !important;
+}
+.deepFocus #deck header {
+  justify-content: flex-end;
+}
+body #deck .focusDesk {
+  border-radius: 24px;
+  border: 1px solid var(--edge);
+  padding: 6px 10px;
+}
+@media (max-width: 810px) {
+  #deck header:has(.focusDesk) {
+    overflow-x: auto;
+    white-space: nowrap;
+    gap: 10px;
+    scrollbar-width: none;
+  }
+  #deck header:has(.focusDesk) > * {
+    flex: none;
+  }
+  #deck header:has(.focusDesk) > span {
+    display: none;
+  }
+  #deck header button {
+    letter-spacing: 0.04em;
+  }
+}
+/* Charts */
+.trend .beacon {
+  fill: var(--gold);
+  pointer-events: none;
+  animation: beacon 3.5s infinite;
+}
+@keyframes beacon {
+  0%,
+  100% {
+    opacity: 0.16;
+    r: 6px;
+  }
+  50% {
+    opacity: 0.45;
+    r: 9px;
+  }
+}
+.trend.reshaping :is(g, circle) {
+  opacity: 0;
+}
+.trend line.guide {
+  pointer-events: none;
+}
+body .chartHint {
+  white-space: pre-line;
+  line-height: 1.55;
+  max-width: min(330px, 90vw);
+  padding: 10px 15px;
+  color: var(--ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+body dialog.plotView {
+  background: var(--bg);
+  padding: clamp(14px, 3vw, 42px);
+  animation: rise 0.35s ease-out;
+}
+.plotView .lab > div:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lab :is(input, button),
+.plotView > button {
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--wash);
+  color: var(--ink);
+  padding: 8px 11px;
+  font: 13px DeskNumbers;
+}
+.lab button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.lab input[type='range'] {
+  flex: 1;
+  accent-color: var(--gold);
+  min-width: 76px;
+}
+.lab label {
+  font-size: 12px;
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.lab output {
+  display: block;
+  padding: 15px 0;
+  white-space: pre-wrap;
+  color: var(--gold);
+  font: 14px DeskNumbers;
+}
+body .plotView > .lab ~ .trend:last-child {
+  height: 57dvh;
+  min-height: 240px;
+}
+body .plotView > .chartHint:last-child {
+  height: auto;
+  width: auto;
+}
+#deck .cover .big strong[role='button'] {
+  cursor: pointer;
+}
+#deck .cover .big strong[role='button']:hover {
+  color: var(--gold);
+  text-shadow: 0 0 22px #ebc37d33;
+}
+#deck .cover .big:has([role='button']) > small:after {
+  content: '  ↗';
+  color: var(--gold);
+}
+#deck .big strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.038em;
+}
+#deck .big strong em {
+  font-size: 0.57em;
+  opacity: 0.77;
+  font-style: normal;
+}
+.wheelDigit {
+  display: inline-block;
+  position: relative;
+  animation: wheel 0.42s cubic-bezier(0.15, 0.77, 0.19, 1) both;
+}
+.wheelDigit:before {
+  position: absolute;
+  bottom: 100%;
+  content: attr(data-prior);
+  opacity: 0.45;
+}
+@keyframes wheel {
+  from {
+    transform: translateY(90%);
+    clip-path: inset(-90% 0 90%);
+  }
+  to {
+    transform: translateY(0);
+    clip-path: inset(0 -2px);
+  }
+}
+.fc button.up {
+  background: rgba(68, 173, 132, var(--heat)) !important;
+}
+.fc button.down {
+  background: rgba(205, 97, 101, var(--heat)) !important;
+}
+.fc button:hover {
+  outline: 1px solid var(--gold);
+}
+.daySheet,
+.flowSheet,
+#editor .fields,
+#editor .tradecard {
+  animation: rise 0.32s ease-out;
+}
+@keyframes rise {
+  from {
+    opacity: 0.12;
+    transform: translateY(12px) scale(0.99);
+  }
+}
+.flowLine {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px;
+  font: 15px DeskNumbers;
+  margin: 18px auto;
+}
+.flowLine > div {
+  grid-column: 1/-1;
+  height: 10px;
+  border-radius: 2px;
+  background:
+    linear-gradient(
+      to right,
+      transparent var(--base),
+      var(--edge) var(--base) calc(var(--base) + 1px),
+      transparent 0
+    ),
+    var(--wash);
+}
+.flowLine i {
+  display: block;
+  height: 100%;
+  background: var(--tone);
+  width: var(--len);
+  margin-left: var(--at);
+  border-radius: 2px;
+  transform-origin: left;
+  animation: growFlow 0.65s ease-out;
+}
+@keyframes growFlow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.eventStrip {
+  display: flex;
+  overflow: auto;
+  gap: 10px;
+  padding-bottom: 10px;
+  scroll-snap-type: x proximity;
+}
+.eventStrip button {
+  flex: 0 0 145px;
+  display: grid;
+  gap: 7px;
+  align-content: start;
+  padding: 12px;
+  text-align: left;
+  scroll-snap-align: start;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.eventStrip button:hover {
+  background: var(--wash);
+}
+.eventStrip b {
+  font-family: DeskNumbers;
+  color: var(--gold);
+}
+/* Phase cards and one consistent reserve indicator */
+#main .compact [data-card],
+#editor .flipFace,
+#main .gauge {
+  --shade: #dfc69a10;
+  background-color: color-mix(in srgb, var(--bg) 95%, var(--ink));
+  border-radius: 13px;
+}
+#main .compact .cardFoot {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+  min-height: 24px;
+}
+.finger {
+  width: 72px;
+  max-width: 40%;
+  height: 23px;
+  flex: none;
+  stroke: var(--gold);
+  opacity: 0.83;
+  stroke-width: 1.7;
+  fill: none;
+}
+#editor .flipFace .finger {
+  width: 105px;
+  display: block;
+  margin-top: 5px;
+}
+.fuel {
+  height: 6px;
+  min-width: 26px;
+  flex: 1;
+  background: var(--edge);
+  mask: repeating-linear-gradient(90deg, #000 0 8%, transparent 8% 10%);
+  border-radius: 1px;
+}
+.fuel i {
+  display: block;
+  width: var(--buffer);
+  height: 100%;
+  background: #72b399;
+  transition: width 0.18s;
+}
+#main .riskLow .fuel i {
+  background: #ec917d;
+}
+#main .riskLow {
+  box-shadow:
+    inset 2px 0 #cb8073,
+    inset 0 0 24px #ca695b11;
+}
+#main .gauge .fuel {
+  flex: none;
+  width: 100%;
+  margin: 4px 0;
+}
+#main .acct .fuel {
+  width: 78%;
+  flex: none;
+  margin-top: 4px;
+}
+#main .turnCard {
+  font: 12px DeskNumbers;
+  color: var(--dim);
+}
+.cardBack {
+  font: 13px/1.7 DeskNumbers;
+  overflow-wrap: anywhere;
+}
+.compact .backFace :is(.boardFacts, button[data-do^='edit']) {
+  display: none;
+}
+.compact .backFace .cardFoot {
+  order: 4;
+}
+#main .compact section.candidate {
+  border-color: #cabc916b;
+  transition:
+    box-shadow 0.18s,
+    transform 0.18s;
+}
+#main .compact .candidate.drop {
+  box-shadow: inset 0 0 44px #7bad9826;
+  outline: 1px solid #9ccbb6;
+  transform: translateY(-3px);
+}
+#main .compact .candidate[data-lane='failed'].drop {
+  outline-color: #d78d80;
+  box-shadow: inset 0 0 44px #bb605923;
+}
+#main .compact article.lifting {
+  rotate: -2deg;
+  box-shadow: 0 15px 35px #0007;
+  cursor: grabbing;
+}
+#main .compact article.held {
+  opacity: 0.45;
+}
+.tradecard .path {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.tradecard .path span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 12px DeskNumbers;
+}
+.tradecard .path span:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--gold);
+  transform: rotate(45deg);
+}
+.tradecard .path span:last-child:before {
+  background: var(--gold);
+}
+.tradecard .path span:not(:last-child):after {
+  content: '';
+  width: 22px;
+  height: 1px;
+  background: var(--edge);
+}
+#editor .flipFace {
+  border: 1px solid var(--edge);
+  background-image:
+    radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), var(--light), transparent),
+    linear-gradient(130deg, #cfae7720, transparent 55%),
+    repeating-linear-gradient(115deg, #ffffff03 0 1px, transparent 1px 4px);
+}
+#editor .fields label:focus-within {
+  color: var(--gold);
+}
+#editor .fields input:focus {
+  box-shadow: 0 0 0 3px #d6b7831a;
+}
+.deskMenu {
+  position: fixed;
+  z-index: 500;
+  min-width: 182px;
+  max-width: 90vw;
+  max-height: 85dvh;
+  overflow: auto;
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 14px;
+  animation: rise 0.15s;
+}
+body .deskMenu button {
+  padding: 10px 14px;
+  font-size: 14px;
+  text-align: left;
+  border-radius: 9px;
+  color: var(--ink);
+}
+.deskMenu button:hover,
+.deskMenu button:focus-visible {
+  background: var(--wash);
+}
+body #toast {
+  background: color-mix(in srgb, var(--bg) 91%, transparent);
+  backdrop-filter: blur(16px);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  overflow: hidden;
+  box-shadow: 0 10px 36px #0004;
+  max-width: 94vw;
+  width: max-content;
+}
+body #toast.on:after {
+  content: '';
+  height: 2px;
+  position: absolute;
+  inset: auto 0 0;
+  background: var(--gold);
+  transform-origin: left;
+  animation: growFlow 3.7s linear reverse both;
+}
+#toast button {
+  pointer-events: auto;
+  margin-left: 15px;
+  color: var(--gold);
+  text-decoration: underline;
+}
+body .receipt {
+  animation-duration: 3.65s;
+  background: linear-gradient(120deg, #28241c, #0f1011);
+  border: 1px solid #dfba66;
+  border-radius: 15px;
+  gap: 6px;
+  box-shadow: 0 12px 44px #0005;
+}
+.receipt small,
+.receipt span {
+  font: 13px DeskNumbers;
+  letter-spacing: 0.1em;
+  color: #e6d9bb;
+}
+.receipt b {
+  font: 32px DeskNumbers;
+}
+body .welcome {
+  background: linear-gradient(135deg, #262423f2, #100f10f7);
+  gap: 9px;
+  color: #f4ebdc;
+  animation: rise 0.55s ease-out;
+}
+body .welcome:before {
+  display: none;
+}
+.welcome i,
+.welcome strong {
+  font-style: normal;
+  background: linear-gradient(120deg, #90744d, #fff3d4, #ac936b, #ffefc4);
+  background-size: 220%;
+  background-clip: text;
+  color: transparent;
+  animation: polish 1.6s ease-out;
+}
+.welcome span,
+.welcome small {
+  font: 13px DeskNumbers;
+  letter-spacing: 0.08em;
+}
+.welcome small {
+  font-size: 11px;
+  opacity: 0.65;
+}
+@keyframes polish {
+  from {
+    background-position: 100%;
+    letter-spacing: 0.13em;
+  }
+  to {
+    background-position: 0;
+    letter-spacing: 0;
+  }
+}
+body.still :is(#main, #editor, #sidebar, #toast, .plotView) *,
+body.still #toast:after {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#main, #editor, #sidebar, #toast, .plotView) *,
+  #toast:after,
+  .deskMenu {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+#deck .big strong .wheelDigit,
+#deck .mini strong .wheelDigit {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  vertical-align: baseline;
+}
+.wheelDigit {
+  clip-path: inset(0 -2px);
+}
+.wheelDigit:before {
+  pointer-events: none;
+}
+#deck .cover .big:has([role='button']) > small:after {
+  font-family: Arial, sans-serif;
+}
+#deck .big strong {
+  white-space: nowrap;
+}
+body .plotView .chartHint {
+  max-height: none;
+}
+body #main .trend .guide {
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+body dialog.plotView .lab ~ svg.trend {
+  height: 57dvh;
+  min-height: 240px;
+  width: 100%;
+  display: block;
+}
+#toast:not(.on) button {
+  visibility: hidden;
+}
+#editor .entryContext {
+  font: 13px DeskNumbers;
+  color: var(--gold);
+  background: var(--wash);
+  padding: 10px;
+  border-left: 2px solid var(--edge);
+  align-self: center;
+  animation: rise 0.28s;
+}
+#deck .mini > div > button[data-do] {
+  text-overflow: ellipsis;
+  max-width: 100%;
+  overflow: hidden;
+}
+#deck .cover .mini > div {
+  position: relative;
+}
+#deck .mini > div > .grip,
+#deck .mini > div > .zoomPlot {
+  width: 21px;
+  height: 21px;
+  top: 3px;
+  font-size: 13px;
+}
+#deck .mini > div > .zoomPlot {
+  right: 3px;
+}
+#deck .mini > div > .grip {
+  right: 26px;
+}
+#deck .mini > div > button[data-do] {
+  padding-right: 40px;
+}
+@media (max-width: 1140px) {
+  #deck .cover .mini > div {
+    padding-inline: 4px;
+  }
+  #deck .cover .mini button[data-do] {
+    font-size: 10px;
+  }
+  #deck .cover .mini .period {
+    gap: 0;
+  }
+  #deck .cover .mini .period input[type='date'] {
+    padding-inline: 0;
+    min-width: 0;
+    font-size: 9px;
+  }
+}
+.saveMark {
+  display: inline-block;
+  margin-right: 10px;
+  color: #75c4a4;
+  font: 17px Arial;
+  animation: rise 0.26s ease-out;
+}
+#main .compact article[draggable='true'] {
+  cursor: grab;
+}
+#main .compact section.candidate.drop article {
+  translate: 0 5px;
+}
+#main .compact section.candidate.drop h3 {
+  color: var(--gold);
+}
+#editor .tradecard .flipFace {
+  overflow: hidden;
+}
+body:has(#deskFilm[open]) :is(.beacon, .wheelDigit, #deck h2) {
+  animation-play-state: paused;
+}
+#toast:not(.on) {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plotView[open],
+  .award,
+  .welcome {
+    animation: none !important;
+  }
+}

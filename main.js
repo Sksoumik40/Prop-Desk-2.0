@@ -1,13 +1,14 @@
-import './enhance.js?v=prop2';
+import {dial,accountPath,initTerminal,ambiance} from './terminal.js?v=1';
+import './enhance.js?v=terminal1';
 import { reports, review } from './reports.js?v=prop2';
-import { preferences, briefing, rail, setup, celebrate } from './appearance.js?v=prop2';
+import { preferences, briefing, rail, setup, celebrate } from './appearance.js?v=terminal1';
 import { markets } from './market.js?v=prop2';
 import { lookupPlan } from './plans.js?v=prop2';
 import { snapshots } from './model.js?v=prop2';
 import { extras } from './intelligence.js?v=prop2';
 import './controls.js?v=prop2';
 import { risk } from './model.js?v=prop2';
-import { mount } from './folio.js?v=ds9';
+import { mount } from './folio.js?v=terminal1';
 import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=prop2';
 import { $, e, icon, btn, tool, modal, close, notify, fail } from './ui.js';
 
@@ -221,7 +222,7 @@ $('#editor').onclick = (ev) => {
   if (ev.target === $('#editor') && ev.clientX < ev.target.getBoundingClientRect().left) close();
 };
 history.scrollRestoration = 'manual';
-import { workspace, find, detail, debt, month } from './views.js?v=prop2';
+import { workspace, find, detail, debt, month } from './views.js?v=terminal1';
 import { editor, picker, special } from './forms.js?v=prop2';
 import {
   apply,
@@ -253,6 +254,23 @@ function done(next) {
     changed();
     refresh();
     notify(demo ? '✓ Saved in demo mode' : '✓ Saved in this browser');
+    const toast=$('#toast')
+    const mark=document.createElement('i')
+    mark.className='saveMark'
+    mark.setAttribute('aria-hidden','true')
+    mark.textContent='✓'
+    toast.firstChild.textContent=toast.firstChild.textContent.replace(/^✓ /,'')
+    toast.prepend(mark)
+    for(const a of toast.getAnimations({subtree:true}))if(a.animationName==='growFlow')a.currentTime=0
+    const saved=db
+    const undoButton=document.createElement('button')
+    undoButton.textContent='Undo'
+    undoButton.onclick=()=>{
+      if(db!==saved)return notify('The desk has changed since this save.')
+      try{handle('undo')}catch(error){fail(error)}
+    }
+    $('#toast').append(undoButton)
+    ambiance()
     celebrate(old);
   } catch (err) {
     fail(err);
@@ -268,7 +286,7 @@ function handle(a, k, i, b) {
     case 'pay':
       return special(a, k, i, done);
     case 'detail':
-      return detail(k);
+      detail(k); return accountPath(k);
     case 'debt':
       return debt(k);
     case 'month':
@@ -299,6 +317,8 @@ function handle(a, k, i, b) {
     case 'redo':
     case 'undo':
       undo(a === 'redo');
+      document.querySelectorAll('.award').forEach(el=>el.remove());
+      ambiance();
       changed();
       refresh();
       notify(a === 'redo' ? 'Change restored' : 'Last change undone');
@@ -368,7 +388,7 @@ function tick() {
   const el = $('#clocks');
   if (el)
     el.innerHTML = clocks
-      .map((c, i) => '<span>' + ['Eastern', 'Central'][i] + '<b>' + c.format(new Date()) + '</b></span>')
+      .map((c, i) => '<span>' + dial(c.format(new Date())) + ['Eastern', 'Central'][i] + '<b>' + c.format(new Date()) + '</b></span>')
       .join('');
 }
 setInterval(tick, 1000);
@@ -378,4 +398,5 @@ document.body.insertAdjacentHTML(
 );
 go('home');
 setup();
+initTerminal();
 Promise.resolve(reconnect()).catch(fail);

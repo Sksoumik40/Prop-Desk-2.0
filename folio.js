@@ -1,3 +1,5 @@
+import {cashSheet,daySheet,fuel} from './terminal.js?v=1'
+import {remember,track,linkCharts} from './chart-tools.js?v=1'
 import { links } from './intelligence.js?v=prop2';
 let serial = 0;
 import { badge, rules } from './firms.js?v=prop2';
@@ -33,7 +35,7 @@ function period(key, rows, domain = rows) {
   const controls = dates.length
     ? `<div class="period" data-key="${key}" data-last="${dates.at(-1)}"><input aria-label="Start date" type="date" value="${e(a)}"> – <input aria-label="End date" type="date" value="${e(b)}"><button data-reset title="All dates">↺</button></div>`
     : '';
-  return [rows.filter((r) => r.date >= a && r.date <= b), controls];
+  return [remember(rows.filter((r) => r.date >= a && r.date <= b),rows,a,b), controls];
 }
 function plot(rows, small = false, timeline) {
   const map = new Map(daily(rows));
@@ -56,7 +58,7 @@ function plot(rows, small = false, timeline) {
   const line = [[10, 12 + (202 * hi) / (hi - lo || 1)], ...points].join(' ');
   const id = 'fade' + serial++,
     zero = 12 + (202 * hi) / (hi - lo || 1);
-  return `<svg class="trend"  viewBox="0 0 600 285" preserveAspectRatio="none" role="img" aria-label="Cumulative results"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".17"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><polygon points="${line} 590,214 10,214" fill="url(#${id})"/><line x1="10" x2="590" y1="${zero}" y2="${zero}" stroke="currentColor" opacity=".36" stroke-dasharray="4 6"/><polyline pathLength="1" style="stroke-dasharray:1;animation:drawLine .9s ease-out" points="${line}" fill="none" stroke="currentColor" stroke-width="${small ? 1.6 : 2.4}" vector-effect="non-scaling-stroke"/>${points
+  return `<svg class="trend" ${track(rows,series,masked)} viewBox="0 0 600 285" preserveAspectRatio="none" role="img" aria-label="Cumulative results"><defs><linearGradient id="${id}" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".32"/><stop offset=".46" stop-color="currentColor" stop-opacity=".11"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><polygon points="${line} 590,214 10,214" fill="url(#${id})"/><line x1="10" x2="590" y1="${zero}" y2="${zero}" stroke="currentColor" opacity=".36" stroke-dasharray="4 6"/><polyline pathLength="1" style="stroke-dasharray:1;animation:drawLine .9s ease-out" points="${line}" fill="none" stroke="currentColor" stroke-width="${small ? 1.6 : 2.4}" vector-effect="non-scaling-stroke"/>${points
     .map(([x, y], i) => {
       const [date, n] = series[i],
         h = (Math.abs(n) / peak) * 48;
@@ -64,7 +66,10 @@ function plot(rows, small = false, timeline) {
     })
     .join('')}</svg>`;
 }
+const calendars=new Map()
 function calendar(rows, key) {
+  calendars.set(key,rows)
+  const intensity=Math.max(1,...daily(rows).map(([,v])=>Math.abs(v)))
   const map = new Map(daily(rows)),
     months = [...map.keys()].map((d) => d.slice(0, 7));
   let month = rangeMap.get('month' + key) || months.at(-1) || day().slice(0, 7);
@@ -85,7 +90,7 @@ function calendar(rows, key) {
       cents += Math.round(v * 100);
       active = true;
     }
-    cells += `<button data-date="${e(d)}" style="${i === 1 ? 'grid-column:' + (offset + 1) : ''}" title="${payouts.has(d) ? 'Payout received' : ''}" data-paid="${payouts.has(d)}" class="${v == null ? '' : v < 0 ? 'down' : 'up'}">${i}<small>${v == null ? '' : money(v)}</small></button>`;
+    cells += `<button data-date="${e(d)}" style="--heat:${v&&!masked?(.06+.27*Math.sqrt(Math.abs(v)/intensity)).toFixed(3):0};${i === 1 ? 'grid-column:' + (offset + 1) : ''}" title="${payouts.has(d) ? 'Payout received' : ''}" data-paid="${payouts.has(d)}" class="${v == null ? '' : v < 0 ? 'down' : 'up'}">${i}<small>${v == null ? '' : money(v)}</small></button>`;
     if ((offset + i) % 7 === 0 || i === days) {
       if (dashboard) cells += `<span class="weekNet ${active ? cents < 0 ? 'down' : 'up' : ''}"><small>${active ? money(cents / 100) : '—'}</small></span>`;
       if (!dashboard && active) summaries.push('W' + Math.ceil((offset + i) / 7) + ' ' + money(cents / 100));
@@ -495,6 +500,7 @@ export function mount(page, label) {
  <footer><div>${cards.map((x, i) => `<button data-jump="${i}" aria-label="${x.title}"></button>`).join('')}</div><button id="explore"></button><span></span></footer></div></div>`;
     deck = main.querySelector('#deck');
     panels = [...deck.querySelectorAll('.leaf')];
+    linkCharts(deck,page)
     points = panels.map(graphic);
     moving = null;
     deck.insertAdjacentHTML(
@@ -516,6 +522,18 @@ export function mount(page, label) {
     }
 
     if (page === 'home') {
+      const amount=deck.querySelector('.cover .big strong')
+      if(!masked){
+        amount.setAttribute('role','button')
+        amount.tabIndex=0
+        amount.title='Net profit breakdown and timeline'
+        amount.onclick=()=>cashSheet(rangeMap.get('cash'))
+        amount.onkeydown=ev=>{if(['Enter',' '].includes(ev.key)){ev.preventDefault();amount.click()}}
+      }
+      const toggle=document.createElement('button')
+      toggle.className='focusDesk'
+      toggle.textContent=document.body.classList.contains('deepFocus')?'Exit focus':'Focus'
+      deck.querySelector('header span').after(toggle)
       const split = deck.querySelector('.cover .fsplit');
       const flip = document.createElement('button');
       flip.className = 'flipDesk';
@@ -754,7 +772,10 @@ export function mount(page, label) {
       rangeMap.delete(b.parentNode.dataset.key);
       render();
     }
-    if (b.dataset.date) window.dispatchEvent(new CustomEvent('datepicked', { detail: b.dataset.date }));
+    if (b.dataset.date && b.closest('.fc') && !masked){
+      const key=b.closest('.fc').querySelector('[data-month]').dataset.month
+      daySheet(b.dataset.date,calendars.get(key)||[],b.closest('.leaf').querySelector('h2').textContent)
+    }
     if (b.dataset.do === 'privacy') {
       masked = !masked;
       document.body.classList.toggle('masked', masked);
@@ -766,6 +787,7 @@ export function mount(page, label) {
     if (!el.matches('[data-buffer]')) return;
     const card = el.closest('.gauge'),
       percent = (100 * el.value) / el.max;
+    fuel(card,percent);
     card.querySelector('output').textContent = percent.toFixed(1) + '%';
     card.querySelector('.arc').style.strokeDasharray = percent + ' 100';
     card.querySelector('strong').textContent = money(+el.value) + ' left';

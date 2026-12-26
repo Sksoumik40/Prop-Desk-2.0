@@ -343,6 +343,13 @@ function board() {
     }
     ev.dataTransfer.setData('text/plain', source.dataset.card);
     ev.dataTransfer.effectAllowed = 'move';
+    for(const lane of board.querySelectorAll('[data-lane]')){
+      const stage=db.accts[source.dataset.card].stage
+      lane.classList.toggle('candidate',lane.dataset.lane==='failed'||({eval:'funded',funded:'live'})[stage]===lane.dataset.lane)
+    }
+    source.classList.add('lifting')
+    requestAnimationFrame(()=>source?.classList.add('held'))
+
   };
   const target = (ev) => {
     const lane = ev.target.closest('[data-lane]');
@@ -362,12 +369,22 @@ function board() {
   board.ondrop = (ev) => {
     if (!target(ev)) return;
     ev.preventDefault();
-    source
+    const before=new Map([...board.querySelectorAll('section [data-card]')].map(el=>[el.dataset.card,el.getBoundingClientRect()]))
+    const item=source
+    item
       .querySelector(target(ev).dataset.lane === 'failed' ? '[data-do^=failAccount]' : '[data-do^=promote]')
       .click();
-    source = null;
+    board.ondragend()
+    if(!document.body.classList.contains('still')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    for(const el of document.querySelectorAll('.compact section [data-card]')){
+      const b=before.get(el.dataset.card);if(!b)continue
+      const r=el.getBoundingClientRect()
+      if(b.x!==r.x||b.y!==r.y)el.animate([{translate:(b.x-r.x)+'px '+(b.y-r.y)+'px'},{translate:'0 0'}],{duration:380,easing:'ease-out'})
+    }
   };
   board.ondragend = () => {
+    source?.classList.remove('held','lifting')
+    board.querySelectorAll('.candidate').forEach(el=>el.classList.remove('candidate'))
     source = null;
     board.querySelectorAll('.drop').forEach((x) => x.classList.remove('drop'));
   };

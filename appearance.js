@@ -24,7 +24,7 @@ function effect() {
   canvas.ariaHidden = 'true';
   if (!canvas.transferControlToOffscreen) return;
   document.body.append(canvas);
-  fx = new Worker('./sparkle.js?v=prop2');
+  fx = new Worker('./sparkle.js?v=terminal1');
   const off = canvas.transferControlToOffscreen();
   fx.postMessage({ canvas: off }, [off]);
   const size = () => fx.postMessage({ w: innerWidth, h: innerHeight });
@@ -32,14 +32,20 @@ function effect() {
   addEventListener('resize', size);
   document.addEventListener('visibilitychange', () => fx.postMessage({ power: document.hidden ? 0 : power() }));
 }
-function award(event, title) {
+function award(event, title, receipt) {
+  document.querySelectorAll(".award,.welcome").forEach(n=>n.remove());
   if (!power() || read(event) === 'off') return;
   if (event !== 'failure') fx?.postMessage({ event });
   const el = document.createElement('div');
   el.className = 'award ' + event;
   el.textContent = document.body.classList.contains('masked') ? 'Saved' : title;
-  document.body.append(el);
-  setTimeout(() => el.remove(), 2450);
+  if(receipt && !document.body.classList.contains('masked')){
+    el.classList.add('receipt')
+    const terms=receipt.requestedAmount ? fmt(receipt.requestedAmount)+' × '+receipt.splitPercent+'%':'Received'
+    el.innerHTML='<small>PAYMENT RECEIVED</small><b>'+fmt(receipt.amt)+'</b><span>'+e(terms)+' · '+e(receipt.date)+'</span>'
+  }
+  document.body.append(el)
+  setTimeout(()=>el.remove(),receipt?3650:2450);
 }
 export function celebrate(old) {
   const paid = (d) => total(d.payouts.filter(received));
@@ -57,8 +63,8 @@ export function celebrate(old) {
         `<p>${e(failed.name)} · Saved in the archive.</p><div class="choices">${['Trailing drawdown', 'Daily loss limit', 'Rule violation', 'Expired', 'Other'].map((s, i) => btn('cause:' + db.accts.indexOf(failed) + ':' + i, s, 'arrow-right')).join('')}${btn('close', 'Skip', 'x')}</div>`,
       );
   } else if (pass) award('pass', '✦ Evaluation passed');
-  else if (hit || payout)
-    award('payout', hit ? '✦ ' + fmt(hit) + ' milestone' : '✦ Payout received · ' + fmt(payout.amt));
+  else if(payout)award('payout','Payout received',payout)
+  else if(hit)award('payout','✦ '+fmt(hit)+' milestone');
   else if (combined().some((x) => !old.pnl.some((y) => y.id === x.id))) {
     const best = (rows) =>
       Math.max(
@@ -149,10 +155,13 @@ export function setup() {
       if (!$('#editor').open && document.body.dataset.page === 'home') briefing();
     }, 1900);
   if (!demo && first) put('intro', day());
-  if (!demo && read('welcome') !== 'off' && first) {
+  if (!demo && read('welcome') !== 'off' && first && power()) {
     const el = document.createElement('button');
     el.className = 'welcome';
-    el.textContent = 'Welcome back, ' + read('name', 'Soumik');
+    el.innerHTML='<i aria-hidden="true">✧</i><strong>Prop Desk</strong><span>Welcome back, '+e(read('name','Soumik'))+'</span><small>Skip ↗</small>'
+    el.setAttribute('aria-label','Skip welcome')
+    document.addEventListener('pointerdown',()=>el.remove(),{once:true,capture:true})
+    document.addEventListener('keydown',()=>el.remove(),{once:true})
     document.body.append(el);
     el.onclick = () => el.remove();
     setTimeout(() => el.remove(), muted() ? 0 : 1750);
