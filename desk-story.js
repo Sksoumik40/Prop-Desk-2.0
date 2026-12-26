@@ -15,7 +15,8 @@ const clamp = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 // Softer camera acceleration at each end while keeping the middle moving.
 const glide = (t) => (smooth(t) + (1 - Math.cos(Math.PI * t)) / 2) / 2;
-const cameraMs = (gate) => (gate < 2 ? 1750 : 2240);
+const cameraMs = (gate) =>
+  [1750, 1950, 2200, 2900, 3000, 1950, 2650, 2450][gate] ?? 2100;
 const mix = (x, y, t) => x + (y - x) * t;
 
 // Every opening belongs to the outgoing image, measured on a 400 × 225 stage.
@@ -24,12 +25,10 @@ const screens = {
   0: [143, 68, 112, 63, 1], // Ultrawide monitor
   1: [249.5, 11.5, 118, 64, 0], // Recessed print behind the car
   3: [243, 35.5, 91.5, 48, 1], // Deck television
-  4: [112, 39, 40, 84, 6], // Aircraft entrance
-  5: [277, 0, 120, 135, 50], // Cabin window
-  9: [151, 166, 32, 18, 0], // Waterfront tower
-  6: [243, 105, 102, 17, 0], // Trading desk display
-  11: [179, 75, 44, 44, 22], // Circular vault inset
-  7: [42, 45, 25, 70, 0], // Framed print on the lounge wall
+  4: [175, 10, 57.5, 107, 9], // Boarding stairs, clear center aisle
+  5: [345, 6, 55, 125, 0], // Nearest oval, inside the window trim
+  6: [307, 105, 37, 20.5, 0], // Right pane, clear of the chair
+  7: [269, 46, 113, 62, 0], // Recessed lounge TV
 };
 
 function summary(range, hidden) {
@@ -373,135 +372,99 @@ export function openStory(range, hidden) {
     ctx.imageSmoothingQuality = "medium";
     draw(progress);
   }
-  // The corner office is the illuminated top storey. Continue its glass
-  // facade down to the foreground so the sill never hangs above the city.
-  function tower() {
-    ctx.save();
-    ctx.translate(151, 166);
-    const glass = ctx.createLinearGradient(0, 0, 32, 0);
-    glass.addColorStop(0, "#152438");
-    glass.addColorStop(0.3, "#060c18");
-    glass.addColorStop(0.65, "#243048");
-    glass.addColorStop(1, "#090d16");
-    ctx.fillStyle = "#090b13";
-    ctx.fillRect(-0.55, -0.65, 33.1, 60);
-    ctx.fillStyle = "#494243";
-    ctx.fillRect(-0.55, -0.65, 33.1, 0.14);
-    ctx.fillStyle = "#151725";
-    ctx.beginPath();
-    ctx.moveTo(32.55, -0.65);
-    ctx.lineTo(38, 2.3);
-    ctx.lineTo(38, 60);
-    ctx.lineTo(32.55, 60);
-    ctx.fill();
-    for (let row = 0; row < 6; row++) {
-      const top = 18.3 + row * 7;
-      ctx.fillStyle = glass;
-      ctx.fillRect(0, top, 32, 6.1);
-      for (let col = 0; col < 10; col++) {
-        const x = col * 3.2;
-        if ((col * 7 + row * 3) % 11 < 3) {
-          const light = ctx.createLinearGradient(x, top, x + 0.7, top + 6);
-          light.addColorStop(0, "#d8a669");
-          light.addColorStop(0.23, "#634329");
-          light.addColorStop(0.75, "#171523");
-          light.addColorStop(1, "#302c2d");
-          ctx.fillStyle = light;
-          ctx.fillRect(x, top, 3.1, 5.8);
-          ctx.fillStyle = "#f7cf94";
-          ctx.fillRect(x, top + 0.22, 3.1, 0.19);
-        }
-        ctx.fillStyle = "#050b14";
-        ctx.fillRect(x, top, 0.15, 6.1);
-        ctx.fillRect(x, top + 1.55, 3.2, 0.08);
-        ctx.fillRect(x, top + 4.9, 3.2, 0.08);
-        ctx.fillStyle = "#c3d3ed33";
-        ctx.fillRect(x + 0.15, top, 0.05, 6.1);
-      }
-    }
-    ctx.restore();
+  // All three positions use one photograph. A crop moves the camera from
+  // the skyline to the trading desk, then (if applicable) the vault tile.
+  function officeCamera(id) {
+    if (id === 9) return [200, 112.5, 1];
+    if (id === 6) return [271, 111, 1.58];
+    return [257, 114, 3.6];
   }
-  // A single camera traverses nested photographs. The outer bezel stays
-  // in world coordinates. Only the contents visible through it are rendered.
   function paintStep(n, p, depth = 0) {
-    const id = path[n % path.length];
-    const [x, y, w, h, r] = screens[id],
+    const id = path[n % path.length],
+      next = path[(n + 1) % path.length];
+    const office = id === 9 || id === 6 || id === 11;
+    const photo = office ? 6 : id;
+    const [x, y, w, h, r] = screens[photo],
       cx = x + w / 2,
-      cy = id === 4 ? 72 : y + h / 2;
-    const end =
-      id === 4 ? 22 : Math.max(400 / w, 225 / h) * (r > 8 ? 1.35 : 1.04);
-    const z = end ** p,
-      travel = (z - 1) / (end - 1);
+      cy = y + h / 2;
+    const [startX, startY, startZ] = office
+      ? officeCamera(id)
+      : [200, 112.5, 1];
+    const inside = office && next !== 7;
+    const [endX, endY, endZ] = inside
+      ? officeCamera(next)
+      : [
+          cx,
+          cy,
+          Math.max(400 / w, 225 / h) *
+            (id === 5 ? 1.44 : id === 7 ? 1.16 : 1.05),
+        ];
+    const z = startZ * (endZ / startZ) ** p;
+    const travel = (z - startZ) / (endZ - startZ);
+    // Interpolate the camera in projected coordinates. At adjacent stops
+    // both calls evaluate the very same transform, including on reversal.
+    const tx = 200 - mix(startX * startZ, endX * endZ, travel);
+    const ty = 112.5 - mix(startY * startZ, endY * endZ, travel);
     ctx.save();
-    ctx.translate(
-      200 + (cx - 200) * (1 - travel),
-      112.5 + (cy - 112.5) * (1 - travel),
-    );
+    ctx.translate(tx, ty);
     ctx.scale(z, z);
-    ctx.translate(-cx, -cy);
-    ctx.drawImage(images[id], 0, 0, 400, 225);
-    if (id === 9) tower();
+    ctx.drawImage(images[photo], 0, 0, 400, 225);
     if (id === 0) {
       ctx.drawImage(images.case, 34, 70, 105, 59);
       ctx.drawImage(display, 259, 70, 105, 59);
     }
-    if (depth < 4) {
+    if (office && path.includes(11)) {
+      const vault = images[11],
+        d = vault.height;
+      ctx.drawImage(vault, (vault.width - d) / 2, 0, d, d, 244, 105.5, 18, 18);
+    }
+    if (depth < 6) {
       ctx.beginPath();
-      if (id === 4) {
-        // Trace the open doorway, keeping the stair rail in front.
-        ctx.moveTo(112, 39);
-        ctx.lineTo(130, 42);
-        ctx.bezierCurveTo(146, 47, 154, 90, 146, 114);
-        ctx.lineTo(119, 87);
-        ctx.quadraticCurveTo(120, 56, 112, 39);
-        ctx.closePath();
-        ctx.moveTo(119, 91);
-        ctx.lineTo(144, 116);
-        ctx.lineTo(144, 123);
-        ctx.lineTo(118, 123);
-        ctx.closePath();
-      } else if (id === 5) {
-        // Follow the cabin window gasket instead of drawing over the trim.
-        ctx.moveTo(291, 0);
-        ctx.lineTo(372, 0);
-        ctx.bezierCurveTo(405, 24, 412, 138, 357, 135);
-        ctx.bezierCurveTo(322, 133, 299, 130, 290, 115);
-        ctx.bezierCurveTo(275, 92, 270, 26, 291, 0);
+      if (id === 5) {
+        // Inner edge of the window seal, with the rim in the foreground.
+        ctx.moveTo(366, 7);
+        ctx.bezierCurveTo(383, 9, 398, 37, 400, 70);
+        ctx.lineTo(400, 88);
+        ctx.bezierCurveTo(399, 113, 388, 130, 377, 129);
+        ctx.bezierCurveTo(359, 129, 348, 103, 346, 68);
+        ctx.bezierCurveTo(343, 34, 350, 8, 366, 7);
         ctx.closePath();
       } else if (id === 7) {
-        // Follow the perspective of the existing frame and leave the lamp exposed.
-        ctx.moveTo(42, 45);
-        ctx.lineTo(67, 60);
-        ctx.lineTo(67, 113);
-        ctx.lineTo(42, 115);
-        ctx.lineTo(42, 105);
-        ctx.lineTo(47, 105);
-        ctx.lineTo(42, 88);
+        ctx.moveTo(269, 49.7);
+        ctx.lineTo(382, 46);
+        ctx.lineTo(382, 108);
+        ctx.lineTo(269, 107.5);
+        ctx.closePath();
+      } else if (id === 4) {
+        ctx.moveTo(x, y + h);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h);
         ctx.closePath();
       } else ctx.roundRect(x, y, w, h, r);
       ctx.clip();
-      // Reveal the full photograph as the aperture leaves the viewport.
-      // Bound each axis by both the glass and the camera's visible extent.
-      const coverage = (d, offset) => {
-        const glass = d * z,
-          view = 1 + Math.abs(offset) * (1 - travel);
-        // Soften the handoff from glass to viewport without exposing edges.
-        const band = 0.45 * (1 - travel);
-        const margin =
-          band > 0
-            ? (band * clamp(1 - Math.abs(glass - view) / band) ** 2) / 4
-            : 0;
-        return Math.min(glass, view) + margin;
-      };
-      const size =
-        Math.max(
-          coverage(w / 400, cx / 200 - 1),
-          coverage((id === 4 ? 104 : h) / 225, cy / 112.5 - 1),
-        ) / z;
-      ctx.translate(cx, cy);
+      // Fit the visible part of the opening. Once inside a tall doorway
+      // the camera continues up the steps without pulling the aisle back.
+      const fit = id === 5 ? 0.64 : Math.max(w / 400, h / 225);
+      const size = Math.min(1 / z, fit);
+      function offset(center, shift, extent, anchor, span) {
+        // Constrain the image to the visible glass, not to the full canvas.
+        // The city side of the photograph stays in the window until we
+        // cross the sill. The adjacent office is then revealed by the pan.
+        const min =
+          Math.min(extent, (center + span / 2) * z + shift) - extent * size * z;
+        const max = Math.max(0, (center - span / 2) * z + shift);
+        const projected = (center - anchor * size) * z + shift;
+        return (Math.max(min, Math.min(max, projected)) - shift) / z;
+      }
+      const left = offset(cx, tx, 400, id === 5 ? 69 : 200, w);
+      const top = offset(cy, ty, 225, 112.5, h);
+      ctx.translate(left, top);
       ctx.scale(size, size);
-      ctx.translate(-200, -112.5);
-      paintStep(n + 1, 0, depth + 1);
+      // Skip close-ups of this same room when drawing its TV contents.
+      paintStep(office ? path.indexOf(7) : n + 1, 0, depth + 1);
     }
     ctx.restore();
   }
@@ -645,13 +608,16 @@ export function openStory(range, hidden) {
   );
   scroll.focus();
   Promise.all(
-    [0, 1, 3, 4, 5, 6, 7, 9, 11, "case"].map(async (id) => {
+    [0, 1, 3, 4, 5, 6, 7, 11, "case"].map(async (id) => {
       const img = new Image();
       images[id] = img;
       img.src =
         id === "case"
           ? "./art/carbon.webp"
-          : "./art/story/" + (id === 1 ? "gallery" : id) + ".webp?v=ds5";
+          : "./art/story/" +
+            ({ 1: "gallery", 4: "boarding", 5: "aisle", 7: "lounge" }[id] ??
+              id) +
+            ".webp?v=ds5";
       await img.decode();
     }),
   )
