@@ -16,7 +16,7 @@ const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 // Softer camera acceleration at each end while keeping the middle moving.
 const glide = (t) => (smooth(t) + (1 - Math.cos(Math.PI * t)) / 2) / 2;
 const cameraMs = (gate) =>
-  [1750, 1950, 2200, 2900, 3000, 1950, 2650, 2450][gate] ?? 2100;
+  [1750, 1950, 2300, 1800, 2750, 2700, 2200, 1450, 1200][gate] ?? 1400;
 const mix = (x, y, t) => x + (y - x) * t;
 
 // Every opening belongs to the outgoing image, measured on a 400 × 225 stage.
@@ -25,9 +25,7 @@ const screens = {
   0: [143, 68, 112, 63, 1], // Ultrawide monitor
   1: [249.5, 11.5, 118, 64, 0], // Recessed print behind the car
   3: [243, 35.5, 91.5, 48, 1], // Deck television
-  4: [175, 10, 57.5, 107, 9], // Boarding stairs, clear center aisle
   5: [345, 6, 55, 125, 0], // Nearest oval, inside the window trim
-  6: [307, 105, 37, 20.5, 0], // Right pane, clear of the chair
   7: [269, 46, 113, 62, 0], // Recessed lounge TV
 };
 
@@ -199,6 +197,7 @@ function summary(range, hidden) {
           : []),
         ["Paid", amount(total(cards.map((x) => ({ amt: paid(x) }))))],
       ],
+      "right",
     );
   if (net.length) {
     // Peak-to-trough decline of cumulative prop cash, including withdrawals.
@@ -372,55 +371,99 @@ export function openStory(range, hidden) {
     ctx.imageSmoothingQuality = "medium";
     draw(progress);
   }
-  // All three positions use one photograph. A crop moves the camera from
-  // the skyline to the trading desk, then (if applicable) the vault tile.
-  function officeCamera(id) {
-    if (id === 9) return [200, 112.5, 1];
-    if (id === 6) return [271, 111, 1.58];
-    return [257, 114, 3.6];
+  // Each stop is a crop of an actual room. The cabin is viewed along
+  // its axis, then from the window seat. There is no exterior door shot.
+  // Opening and closing use the same desk, camera and monitor contents.
+  const shots = {
+    0: [0, 200, 112.5, 1],
+    1: [1, 200, 112.5, 1],
+    3: [3, 200, 112.5, 1],
+    4: [5, 200, 112.5, 1],
+    5: [5, 295, 86, 1.96],
+    9: [7, 59, 50, 10.4],
+    6: [7, 200, 112.5, 1],
+    11: [0, 116, 104, 1.82],
+    7: [0, 200, 112.5, 1],
+  };
+  // Link photos, independently of how many financial panels share them.
+  const inset = { 0: 1, 1: 3, 3: 4, 7: 0 };
+  // The skyline is shared by the jet and the penthouse. Pull the
+  // window mullions into view around it before crossing to the TV.
+  function skyline(z, tx, ty) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, 26.6, 101);
+    ctx.rect(38, 0, 42.5, 101);
+    ctx.moveTo(90, 4);
+    ctx.lineTo(121, 13);
+    ctx.lineTo(121, 101);
+    ctx.lineTo(90, 101);
+    ctx.closePath();
+    ctx.clip();
+    const scale = Math.min(0.46, 1 / z);
+    const x = Math.min(0, Math.max(121 - 400 * scale, 59 - 142 * scale));
+    const y = 50 - 112.5 * scale;
+    // Each dimension must cover the intersection of glass and viewport.
+    const limit = (offset, extent, span, rest) => {
+      const lower = Math.min(span, (extent - offset) / z) - extent * scale;
+      const upper = Math.max(0, -offset / z);
+      return Math.max(lower, Math.min(upper, rest));
+    };
+    ctx.drawImage(
+      images.skyline,
+      limit(tx, 400, 121, x),
+      limit(ty, 225, 101, y),
+      400 * scale,
+      225 * scale,
+    );
+    ctx.fillStyle = "rgba(5,8,15," + 0.38 * smooth((4 - z) / 3) + ")";
+    ctx.fillRect(0, 0, 122, 102);
+    ctx.restore();
   }
   function paintStep(n, p, depth = 0) {
     const id = path[n % path.length],
       next = path[(n + 1) % path.length];
-    const office = id === 9 || id === 6 || id === 11;
-    const photo = office ? 6 : id;
+    const [photo, startX, startY, startZ] = shots[id];
     const [x, y, w, h, r] = screens[photo],
       cx = x + w / 2,
       cy = y + h / 2;
-    const [startX, startY, startZ] = office
-      ? officeCamera(id)
-      : [200, 112.5, 1];
-    const inside = office && next !== 7;
-    const [endX, endY, endZ] = inside
-      ? officeCamera(next)
-      : [
-          cx,
-          cy,
-          Math.max(400 / w, 225 / h) *
-            (id === 5 ? 1.44 : id === 7 ? 1.16 : 1.05),
-        ];
+    const [target, u, v, zoom] = shots[next];
+    const same = photo === target;
+    const endZ = same
+      ? zoom
+      : Math.max(400 / w, 225 / h) *
+        (photo === 5 ? 1.44 : photo === 7 ? 1.16 : 1.05);
     const z = startZ * (endZ / startZ) ** p;
-    const travel = (z - startZ) / (endZ - startZ);
-    // Interpolate the camera in projected coordinates. At adjacent stops
-    // both calls evaluate the very same transform, including on reversal.
-    const tx = 200 - mix(startX * startZ, endX * endZ, travel);
-    const ty = 112.5 - mix(startY * startZ, endY * endZ, travel);
+    const travel = startZ === endZ ? p : (z - startZ) / (endZ - startZ);
+    const tx = 200 - mix(startX * startZ, (same ? u : cx) * endZ, travel);
+    const ty = 112.5 - mix(startY * startZ, (same ? v : cy) * endZ, travel);
     ctx.save();
     ctx.translate(tx, ty);
     ctx.scale(z, z);
     ctx.drawImage(images[photo], 0, 0, 400, 225);
-    if (id === 0) {
-      ctx.drawImage(images.case, 34, 70, 105, 59);
+    if (photo === 7) skyline(z, tx, ty);
+    if (photo === 0) {
+      if (!path.includes(11)) ctx.drawImage(images.case, 34, 70, 105, 59);
       ctx.drawImage(display, 259, 70, 105, 59);
     }
-    if (office && path.includes(11)) {
-      const vault = images[11],
-        d = vault.height;
-      ctx.drawImage(vault, (vault.width - d) / 2, 0, d, d, 244, 105.5, 18, 18);
+    if (photo === 0 && path.includes(11)) {
+      const vault = images[11];
+      ctx.drawImage(
+        vault,
+        (vault.width - vault.height) / 2,
+        0,
+        vault.height,
+        vault.height,
+        34,
+        74,
+        51,
+        51,
+      );
+      ctx.drawImage(images.case, 86, 84, 53, 30);
     }
     if (depth < 6) {
       ctx.beginPath();
-      if (id === 5) {
+      if (photo === 5) {
         // Inner edge of the window seal, with the rim in the foreground.
         ctx.moveTo(366, 7);
         ctx.bezierCurveTo(383, 9, 398, 37, 400, 70);
@@ -429,42 +472,39 @@ export function openStory(range, hidden) {
         ctx.bezierCurveTo(359, 129, 348, 103, 346, 68);
         ctx.bezierCurveTo(343, 34, 350, 8, 366, 7);
         ctx.closePath();
-      } else if (id === 7) {
+      } else if (photo === 7) {
         ctx.moveTo(269, 49.7);
         ctx.lineTo(382, 46);
         ctx.lineTo(382, 108);
         ctx.lineTo(269, 107.5);
         ctx.closePath();
-      } else if (id === 4) {
-        ctx.moveTo(x, y + h);
-        ctx.lineTo(x, y + r);
-        ctx.quadraticCurveTo(x, y, x + r, y);
-        ctx.lineTo(x + w - r, y);
-        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-        ctx.lineTo(x + w, y + h);
-        ctx.closePath();
       } else ctx.roundRect(x, y, w, h, r);
       ctx.clip();
-      // Fit the visible part of the opening. Once inside a tall doorway
-      // the camera continues up the steps without pulling the aisle back.
-      const fit = id === 5 ? 0.64 : Math.max(w / 400, h / 225);
-      const size = Math.min(1 / z, fit);
+      // Keep a single still desk inside the TV until the bezel has left
+      // the viewport. A vault close-up, if used, starts inside this view.
+      const fit = photo === 5 ? 0.64 : Math.max(w / 400, h / 225);
+      const settle = !same && next === 11 ? smooth((p - 0.48) / 0.52) : 0;
+      const size = Math.min(1 / z, fit) * mix(1, zoom, settle);
       function offset(center, shift, extent, anchor, span) {
         // Constrain the image to the visible glass, not to the full canvas.
-        // The city side of the photograph stays in the window until we
-        // cross the sill. The adjacent office is then revealed by the pan.
         const min =
           Math.min(extent, (center + span / 2) * z + shift) - extent * size * z;
         const max = Math.max(0, (center - span / 2) * z + shift);
         const projected = (center - anchor * size) * z + shift;
         return (Math.max(min, Math.min(max, projected)) - shift) / z;
       }
-      const left = offset(cx, tx, 400, id === 5 ? 69 : 200, w);
-      const top = offset(cy, ty, 225, 112.5, h);
+      const left = offset(
+        cx,
+        tx,
+        400,
+        photo === 5 ? 142 : mix(200, u, settle),
+        w,
+      );
+      const top = offset(cy, ty, 225, mix(112.5, v, settle), h);
       ctx.translate(left, top);
       ctx.scale(size, size);
-      // Skip close-ups of this same room when drawing its TV contents.
-      paintStep(office ? path.indexOf(7) : n + 1, 0, depth + 1);
+      if (photo === 5) ctx.drawImage(images.skyline, 0, 0, 400, 225);
+      else paintStep(path.indexOf(inset[photo]), 0, depth + 1);
     }
     ctx.restore();
   }
@@ -608,15 +648,14 @@ export function openStory(range, hidden) {
   );
   scroll.focus();
   Promise.all(
-    [0, 1, 3, 4, 5, 6, 7, 11, "case"].map(async (id) => {
+    [0, 1, 3, 5, 7, 11, "case", "skyline"].map(async (id) => {
       const img = new Image();
       images[id] = img;
       img.src =
         id === "case"
           ? "./art/carbon.webp"
           : "./art/story/" +
-            ({ 1: "gallery", 4: "boarding", 5: "aisle", 7: "lounge" }[id] ??
-              id) +
+            ({ 1: "gallery", 5: "aisle", 7: "lounge" }[id] ?? id) +
             ".webp?v=ds5";
       await img.decode();
     }),
