@@ -15,17 +15,24 @@ const clamp = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
 // Softer camera acceleration at each end while keeping the middle moving.
 const glide = (t) => (smooth(t) + (1 - Math.cos(Math.PI * t)) / 2) / 2;
-// The car pulls back to the yacht after the two opening camera moves.
-const cameraMs = (gate) => (gate < 2 ? 865 : 1350);
+const cameraMs = (gate) => (gate < 2 ? 1750 : 2240);
 const mix = (x, y, t) => x + (y - x) * t;
 
 // Every opening belongs to the outgoing image, measured on a 400 × 225 stage.
 // The image inside it is also the next camera stop, in either direction.
 const screens = {
-  3: [243, 35.5, 91.5, 48, 1],
-  5: [278, 1, 118, 128, 50],
-  6: [243, 105, 102, 17, 0],
+  0: [143, 68, 112, 63, 1], // Ultrawide monitor
+  1: [249.5, 11.5, 118, 64, 0], // Recessed print behind the car
+  2: [245, 50, 48, 32, 0], // Salon glazing, between the mullions
+  3: [243, 35.5, 91.5, 48, 1], // Deck television
+  4: [117, 44, 24, 69, 6], // Aircraft entrance
+  5: [279, 1, 117, 127, 50], // Cabin window
+  9: [156, 174, 16, 9, 0], // Waterfront tower
+  6: [243, 105, 102, 17, 0], // Trading desk display
+  11: [179, 75, 44, 44, 22], // Circular vault inset
+  7: [42, 45, 25, 70, 0], // Framed print on the lounge wall
 };
+
 function summary(range, hidden) {
   const within = (r) => !range || (r.date >= range[0] && r.date <= range[1]);
   const amount = (n) => (hidden ? "••••" : fmt(n));
@@ -212,22 +219,7 @@ function summary(range, hidden) {
       "#e7cb9c",
     );
   }
-  const path = [
-    0,
-    "display",
-    1,
-    "wide",
-    2,
-    8,
-    3,
-    4,
-    5,
-    9,
-    6,
-    10,
-    ...(cards.length ? [11] : []),
-    7,
-  ];
+  const path = [0, 1, 2, 3, 4, 5, 9, 6, ...(cards.length ? [11] : []), 7];
   return { panels, path, curve: hidden ? [] : curve };
 }
 
@@ -251,8 +243,7 @@ export function openStory(range, hidden) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const controller = new AbortController(),
     signal = controller.signal;
-  const images = {},
-    textures = {};
+  const images = {};
   let panels,
     path,
     curve,
@@ -270,7 +261,7 @@ export function openStory(range, hidden) {
     root.remove();
   };
   function go(i) {
-    if (!ready) return;
+    if (!ready || panels.length < 2) return;
     scroll.scrollTo({
       top: Math.max(0, i) * scroll.clientHeight,
       behavior: "instant",
@@ -308,7 +299,7 @@ export function openStory(range, hidden) {
     { passive: false },
   );
   q(".dsPrev").onclick = () => go(Math.ceil(progress - 0.001) - 1);
-  q(".dsNext").onclick = () => go(index === panels.length - 1 ? 0 : index + 1);
+  q(".dsNext").onclick = () => go(Math.floor(progress + 0.001) + 1);
   root.onkeydown = (ev) => {
     ev.stopPropagation();
     if (!ready || ev.ctrlKey || ev.metaKey) return;
@@ -329,8 +320,8 @@ export function openStory(range, hidden) {
             ? Math.floor(progress + 0.001) + 1
             : Math.ceil(progress - 0.001) - 1
           : key === "Home"
-            ? 0
-            : panels.length - 1,
+            ? panels.length
+            : 2 * panels.length - 1,
       );
     }
   };
@@ -338,7 +329,9 @@ export function openStory(range, hidden) {
     ({ panels, path, curve } = summary(range, hidden));
     stops = panels.map((p) => path.indexOf(p.id));
     index = -1;
-    scroll.innerHTML = panels.map(() => "<div></div>").join("");
+    scroll.innerHTML = "<div></div>".repeat(
+      panels.length === 1 ? 1 : 3 * panels.length,
+    );
     q(".dsSteps").innerHTML = panels
       .map(
         (s, i) =>
@@ -346,11 +339,12 @@ export function openStory(range, hidden) {
       )
       .join("");
     q(".dsSteps").onclick = (ev) => {
-      if (ev.target.dataset.scene != null) go(+ev.target.dataset.scene);
+      if (ev.target.dataset.scene != null)
+        go(panels.length + Number(ev.target.dataset.scene));
     };
     q(".dsBottom").hidden = panels.length === 1;
-    // Virtual camera waypoints 8 and 10 share the surrounding full-size art.
-    textures[6] = path.includes(11) ? images[11] : images[7];
+    progress = panels.length === 1 ? 0 : panels.length;
+    scroll.scrollTop = progress * scroll.clientHeight;
     resize();
   }
   function resize() {
@@ -361,181 +355,73 @@ export function openStory(range, hidden) {
     ctx.imageSmoothingQuality = "medium";
     draw(progress);
   }
-  // Zoom the entire scene, with the next view fixed to the physical screen.
-  // Its clip only opens up after the bezel is outside the viewport.
-  function throughScreen(id, p) {
-    const [x, y, w, h, r] = screens[id];
-    const destination = id === 6 ? textures[6] : images[id === 5 ? 9 : 4];
-    const scale = Math.pow(
-      Math.max(400 / w, 225 / h) * (r > 2 ? 1.35 : 1.015),
-      p,
-    );
-    const cx = x + w / 2,
+  // A single camera traverses nested photographs. The outer bezel stays
+  // in world coordinates. Only the contents visible through it are rendered.
+  function paintStep(n, p, depth = 0) {
+    const id = path[n % path.length];
+    const [x, y, w, h, r] = screens[id],
+      cx = x + w / 2,
       cy = y + h / 2;
-    const pan = 1 - 1 / scale;
-    const k =
-      pan / (1 - 1 / (Math.max(400 / w, 225 / h) * (r > 2 ? 1.35 : 1.015)));
+    const end = Math.max(400 / w, 225 / h) * (r > 8 ? 1.35 : 1.04);
+    const z = end ** p,
+      travel = (z - 1) / (end - 1);
     ctx.save();
-    ctx.scale(scale, scale);
     ctx.translate(
-      200 / scale - mix(200, cx, k),
-      112.5 / scale - mix(112.5, cy, k),
+      200 + (cx - 200) * (1 - travel),
+      112.5 + (cy - 112.5) * (1 - travel),
     );
+    ctx.scale(z, z);
+    ctx.translate(-cx, -cy);
     ctx.drawImage(images[id], 0, 0, 400, 225);
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, r);
-    ctx.clip();
-    const detail = Math.max(
-      Math.min(
-        w / 400,
-        (1 + (Math.abs(200 - cx) * (1 - k) * scale) / 200) / scale,
-      ),
-      Math.min(
-        h / 225,
-        (1 + (Math.abs(112.5 - cy) * (1 - k) * scale) / 112.5) / scale,
-      ),
-    );
-    const width = 400 * detail;
-    ctx.drawImage(
-      destination,
-      cx - width / 2,
-      cy - 112.5 * detail,
-      width,
-      225 * detail,
-    );
+    if (id === 0) {
+      ctx.drawImage(images.case, 34, 70, 105, 59);
+      ctx.drawImage(images[4], 259, 70, 105, 59);
+    }
+    if (depth < 4) {
+      ctx.beginPath();
+      if (id === 7) {
+        // Follow the perspective of the existing frame and leave the lamp exposed.
+        ctx.moveTo(42, 45);
+        ctx.lineTo(67, 60);
+        ctx.lineTo(67, 113);
+        ctx.lineTo(42, 115);
+        ctx.lineTo(42, 105);
+        ctx.lineTo(47, 105);
+        ctx.lineTo(42, 88);
+        ctx.closePath();
+      } else ctx.roundRect(x, y, w, h, r);
+      ctx.clip();
+      // Reveal the full photograph as the aperture leaves the viewport.
+      // Bound each axis by both the glass and the camera's visible extent.
+      const coverage = (d, offset) => {
+        const glass = d * z,
+          view = 1 + Math.abs(offset) * (1 - travel);
+        // Soften the handoff from glass to viewport without exposing edges.
+        const band = 0.45 * (1 - travel);
+        const margin =
+          band > 0
+            ? (band * clamp(1 - Math.abs(glass - view) / band) ** 2) / 4
+            : 0;
+        return Math.min(glass, view) + margin;
+      };
+      const size =
+        Math.max(
+          coverage(w / 400, cx / 200 - 1),
+          coverage(h / 225, cy / 112.5 - 1),
+        ) / z;
+      ctx.translate(cx, cy);
+      ctx.scale(size, size);
+      ctx.translate(-200, -112.5);
+      paintStep(n + 1, 0, depth + 1);
+    }
     ctx.restore();
-  }
-  // Source coordinates are interpolated in logarithmic zoom space.
-  function crop(x, y, width, render) {
-    ctx.save();
-    ctx.scale(400 / width, 400 / width);
-    ctx.translate(width / 2 - x, (width * 9) / 32 - y);
-    render();
-    ctx.restore();
-  }
-  function board(t) {
-    // Match the illuminated stair nosings in both shots. The same scroll
-    // coordinate always renders the same step, including when reversing.
-    const u = glide(clamp(t * 2)),
-      v = glide(clamp(2 * t - 1));
-    if (t < 0.54) {
-      const width = 400 * Math.pow(60 / 400, u),
-        k = (400 - width) / 340;
-      crop(mix(200, 350, k), mix(112.5, 175.4, k), width, () =>
-        harbour(ctx, 2),
-      );
-    }
-    if (t > 0.46) {
-      const width = 151 * Math.pow(400 / 151, v),
-        k = (width - 151) / 249;
-      ctx.save();
-      ctx.globalAlpha = smooth((t - 0.46) / 0.08);
-      crop(mix(206, 200, k), mix(162, 112.5, k), width, () =>
-        throughScreen(3, 0),
-      );
-      ctx.restore();
-    }
-  }
-  // One registered stern, at three camera distances. Keep the high-detail
-  // garage inset fixed in yacht coordinates so the wheels never slide.
-  function garageDetail() {
-    const tile = document.createElement("canvas");
-    const img = images[1];
-    tile.width = img.naturalWidth;
-    tile.height = img.naturalHeight;
-    const c = tile.getContext("2d");
-    c.scale(tile.width / 265, tile.height / 149.0625);
-    c.drawImage(img, 0, 0, 265, 149.0625);
-    // Blend along the shadowed walls and floor, outside the vehicle silhouette.
-    c.globalCompositeOperation = "destination-in";
-    for (const g of [
-      c.createLinearGradient(85, 0, 255, 0),
-      c.createLinearGradient(0, 45, 0, 107),
-    ]) {
-      g.addColorStop(0, "transparent");
-      g.addColorStop(0.095, "black");
-      g.addColorStop(0.91, "black");
-      g.addColorStop(1, "transparent");
-      c.fillStyle = g;
-      c.fillRect(0, 0, 265, 150);
-    }
-    return tile;
-  }
-  function stern(c) {
-    c.drawImage(images[2], 0, 0, 400, 225);
-    textures.detail ??= garageDetail();
-    c.drawImage(textures.detail, 44.5, 63, 265, 149.0625);
-  }
-  function harbour(c, t) {
-    // Pull out from the dry garage to water level, then approach the stairs.
-    const scale = t <= 1 ? mix(1.75, 1, t) : mix(1, 1.58, t - 1);
-    const left = t <= 1 ? mix(70, 0, t) : mix(0, 400 - 400 / scale, t - 1);
-    const top = t <= 1 ? mix(72, 0, t) : mix(0, 13, t - 1);
-    c.save();
-    c.scale(scale, scale);
-    c.translate(-left, -top);
-    stern(c);
-    c.restore();
-  }
-  function monitor(p) {
-    const frame = [143, 68, 112, 63];
-    const [x, y, w, h] = frame;
-    const zoom = Math.pow(400 / w, p);
-    ctx.save();
-    ctx.translate(200, 112.5);
-    ctx.scale(zoom, zoom);
-    ctx.translate(-mix(200, x + w / 2, p), -mix(112.5, y + h / 2, p));
-    ctx.drawImage(images[0], 0, 0, 400, 225);
-    ctx.drawImage(images.case, 34, 70, 105, 59);
-    ctx.drawImage(images[4], 259, 70, 105, 59);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, w, h);
-    ctx.clip();
-    ctx.translate(x, y);
-    ctx.scale(w / 400, h / 225);
-    harbour(ctx, 0);
-    ctx.restore();
-    ctx.restore();
-  }
-  function paintStep(n, p) {
-    const id = path[n];
-    if (id === 0 || id === "display") {
-      monitor(id === 0 ? p * 0.38 : 0.38 + p * 0.62);
-      return;
-    }
-    if (id === 1 || id === "wide") {
-      harbour(ctx, id === 1 ? p : 1 + p);
-      return;
-    }
-    if (id === 2 || id === 8) return board((id === 8 ? 1 + p : p) / 2);
-    if (id === 3 || id === 5) return throughScreen(id, p);
-    if (id === 6 || id === 10)
-      return throughScreen(6, (id === 10 ? 1 + p : p) / 2);
-    if (id === 7) return ctx.drawImage(images[7], 0, 0, 400, 225);
-    // Follow the jet door, the city skyline, or the vault's central wheel.
-    const [x, y, zoom] =
-      id === 4 ? [132, 86, 4] : id === 9 ? [93, 104, 3] : [200, 97, 4];
-    const width = 400 / Math.pow(zoom, p),
-      k = (400 - width) / (400 - 400 / zoom);
-    crop(mix(200, x, k), mix(112.5, y, k), width, () =>
-      ctx.drawImage(images[id], 0, 0, 400, 225),
-    );
-    if (p > 0.57) {
-      ctx.save();
-      ctx.globalAlpha = smooth((p - 0.57) / 0.4);
-      crop(200, 112.5, 320 + 80 * p, () => {
-        if (id === 4) throughScreen(5, 0);
-        else if (id === 9) throughScreen(6, 0);
-        else ctx.drawImage(images[7], 0, 0, 400, 225);
-      });
-      ctx.restore();
-    }
   }
   function draw(v) {
-    const i = Math.min(Math.floor(v), stops.length - 1),
-      f = v - i;
-    const near = Math.min(Math.round(v), stops.length - 1);
+    v = v % panels.length;
+    const i = Math.floor(v),
+      f = v - i,
+      nearest = Math.round(v),
+      near = nearest % panels.length;
     if (index !== near) {
       index = near;
       const s = panels[index];
@@ -554,18 +440,21 @@ export function openStory(range, hidden) {
         "</div>";
       q(".dsNext").textContent =
         index === panels.length - 1
-          ? "Replay ↑"
+          ? "Loop to start ↓"
           : index === 0
             ? "Scroll to explore ↓"
             : "Next ↓";
       q(".dsPrev").disabled = false;
     }
-    const position = mix(stops[i], stops[i + 1] ?? stops[i], f);
+    const position = mix(stops[i], stops[i + 1] ?? path.length, f);
     const a = reduced
       ? 1
-      : 1 - smooth((Math.abs(position - stops[near]) - 0.04) / 0.34);
+      : 1 -
+        smooth(
+          (Math.abs(position - (stops[nearest] ?? path.length)) - 0.04) / 0.34,
+        );
     panel.style.opacity = a;
-    panel.style.translate = "0 " + (near - v) * 90 + "px";
+    panel.style.translate = "0 " + (nearest - v) * 90 + "px";
     [...q(".dsSteps").children].forEach((b, j) =>
       b.style.setProperty("--fill", clamp(v - j + 1) * 100 + "%"),
     );
@@ -584,49 +473,10 @@ export function openStory(range, hidden) {
     ctx.beginPath();
     ctx.rect(0, 0, 400, 225);
     ctx.clip();
-    // The display is a fly-through, never a pause. The wide reveal has no
-    // scroll stop of its own. Reverse travel evaluates the same camera.
     const pos = reduced
       ? stops[near]
-      : position < 2
-        ? 2 * glide(position / 2)
-        : (position >= 4 && position < 6) || (position >= 10 && position < 12)
-          ? 2 * Math.floor(position / 2) + 2 * glide((position % 2) / 2)
-          : Math.floor(position) + glide(position % 1);
+      : Math.floor(position) + glide(position % 1);
     paintStep(Math.floor(pos), pos % 1);
-    // Reflected light follows camera position, including on the return trip.
-    if (!reduced) {
-      const gleam = (x, y, radius, intensity, color, stretch = 1) => {
-        if (intensity <= 0) return;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(stretch, 1);
-        ctx.globalCompositeOperation = "screen";
-        ctx.globalAlpha = intensity;
-        const light = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
-        light.addColorStop(0, color);
-        light.addColorStop(1, "transparent");
-        ctx.fillStyle = light;
-        ctx.fillRect(-radius, -radius, 2 * radius, 2 * radius);
-        ctx.restore();
-      };
-      const focus = (id) => 1 - smooth(Math.abs(pos - path.indexOf(id)) * 2.65);
-      const travel = pos - path.indexOf("wide");
-      if (focus("wide") > 0)
-        for (let j = 0; j < 36; j++) {
-          gleam(
-            125 + ((j * 47) % 262) + travel * 25,
-            184 + ((j * 109) % 40),
-            1.4,
-            focus("wide") * Math.cos(j + travel * 16) ** 8 * 0.8,
-            "#b3ffe9",
-            5,
-          );
-        }
-      gleam(245, 30, 12, focus(9) * 0.9, "#ff5947");
-      gleam(261, 116, 7, focus(1) * 0.47, "#b8ecff", 3);
-      gleam(165, 116, 5, focus(1) * 0.38, "#cdefff", 2);
-    }
     ctx.restore();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const side = panels[near].side;
@@ -652,31 +502,38 @@ export function openStory(range, hidden) {
     raf = 0;
     const target = Math.max(
       0,
-      Math.min(stops.length - 1, scroll.scrollTop / scroll.clientHeight),
+      Math.min(3 * stops.length - 1, scroll.scrollTop / scroll.clientHeight),
     );
     const dt = Math.max(0, Math.min(45, now - prevTime));
     prevTime = now;
     const dir = Math.sign(target - progress);
     const section = dir > 0 ? Math.floor(progress) : Math.ceil(progress) - 1;
-    const gatesInStep = stops[section + 1] - stops[section] || 1;
+    const local = (section + stops.length) % stops.length;
+    const next = stops[local + 1] ?? path.length;
+    const gatesInStep = next - stops[local];
     // Ease through direction changes instead of reversing at full speed.
     const previous = velocity;
     velocity = mix(previous, dir, 1 - Math.exp(-dt / 42));
-    const position = mix(
-      stops[section],
-      stops[section + 1],
-      progress - section,
-    );
+    const position = mix(stops[local], next, progress - section);
     const gate = dir > 0 ? Math.floor(position) : Math.ceil(position) - 1;
     const step =
       ((previous + velocity) * dt) / (2 * gatesInStep * cameraMs(gate));
     progress =
       reduced || dir === 0 || dir * step >= Math.abs(target - progress)
         ? target
-        : Math.max(0, Math.min(stops.length - 1, progress + step));
+        : Math.max(0, Math.min(3 * stops.length - 1, progress + step));
     if (Math.abs(progress - target) < 0.0005) progress = target;
-    draw(progress);
     if (progress !== target) raf = requestAnimationFrame(tick);
+    else if (
+      panels.length > 1 &&
+      Number.isInteger(progress) &&
+      (progress < panels.length || progress >= 2 * panels.length)
+    ) {
+      // Recenter only at rest, on an identical copy of this scene.
+      progress = panels.length + (progress % panels.length);
+      scroll.scrollTop = progress * scroll.clientHeight;
+    }
+    draw(progress);
   }
   scroll.onscroll = () => {
     if (ready && !raf) {
@@ -705,7 +562,7 @@ export function openStory(range, hidden) {
       img.src =
         id === "case"
           ? "./art/carbon.webp"
-          : "./art/story/" + id + ".webp?v=ds5";
+          : "./art/story/" + (id === 1 ? "gallery" : id) + ".webp?v=ds5";
       await img.decode();
     }),
   )
