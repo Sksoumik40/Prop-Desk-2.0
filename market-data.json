@@ -1,31 +1,39 @@
 {
   "events": [
     {
-      "date": "2026-12-22T08:15:00-05:00",
-      "title": "ADP Weekly Employment Change",
-      "previous": "1.3K",
-      "forecast": "",
+      "date": "2026-12-28T08:30:00-05:00",
+      "title": "Goods Trade Balance",
+      "previous": "-149.5B",
+      "forecast": "-145.7B",
       "impact": "Low",
       "actual": ""
     },
     {
-      "date": "2026-12-22T10:00:00-05:00",
-      "title": "CB Consumer Confidence",
-      "previous": "103.3",
-      "forecast": "101.6",
-      "impact": "Medium",
-      "actual": ""
-    },
-    {
-      "date": "2026-12-22T10:00:00-05:00",
-      "title": "Richmond Manufacturing Index",
-      "previous": "3",
-      "forecast": "4",
+      "date": "2026-12-28T08:30:00-05:00",
+      "title": "Prelim Wholesale Inventories m/m",
+      "previous": "0.9%",
+      "forecast": "0.5%",
       "impact": "Low",
       "actual": ""
     },
     {
-      "date": "2026-12-22T16:30:00-05:00",
+      "date": "2026-12-29T09:00:00-05:00",
+      "title": "HPI m/m",
+      "previous": "0.0%",
+      "forecast": "0.1%",
+      "impact": "Low",
+      "actual": ""
+    },
+    {
+      "date": "2026-12-29T09:00:00-05:00",
+      "title": "S&P/CS Composite-20 HPI y/y",
+      "previous": "2.6%",
+      "forecast": "2.4%",
+      "impact": "Low",
+      "actual": ""
+    },
+    {
+      "date": "2026-12-29T16:30:00-05:00",
       "title": "API Weekly Statistical Bulletin",
       "previous": "",
       "forecast": "",
@@ -33,95 +41,47 @@
       "actual": ""
     },
     {
-      "date": "2026-12-23T08:30:00-05:00",
-      "title": "Core PCE Price Index m/m",
-      "previous": "0.3%",
-      "forecast": "0.2%",
+      "date": "2026-12-30T09:45:00-05:00",
+      "title": "Chicago PMI",
+      "previous": "57.4",
+      "forecast": "56.1",
+      "impact": "Low",
+      "actual": ""
+    },
+    {
+      "date": "2026-12-30T10:30:00-05:00",
+      "title": "Crude Oil Inventories",
+      "previous": "0.8M",
+      "forecast": "",
+      "impact": "Low",
+      "actual": ""
+    },
+    {
+      "date": "2026-12-30T14:00:00-05:00",
+      "title": "FOMC Meeting Minutes",
+      "previous": "",
+      "forecast": "",
       "impact": "High",
       "actual": ""
     },
     {
-      "date": "2026-12-23T08:30:00-05:00",
-      "title": "Final GDP q/q",
-      "previous": "4.3%",
-      "forecast": "4.3%",
-      "impact": "High",
-      "actual": ""
-    },
-    {
-      "date": "2026-12-23T08:30:00-05:00",
-      "title": "Final GDP Price Index q/q",
-      "previous": "1.9%",
-      "forecast": "1.9%",
-      "impact": "Medium",
-      "actual": ""
-    },
-    {
-      "date": "2026-12-23T08:30:00-05:00",
-      "title": "Core Durable Goods Orders m/m",
-      "previous": "0.5%",
-      "forecast": "0.4%",
-      "impact": "Low",
-      "actual": ""
-    },
-    {
-      "date": "2026-12-23T08:30:00-05:00",
-      "title": "Durable Goods Orders m/m",
-      "previous": "0.2%",
-      "forecast": "-0.7%",
-      "impact": "Low",
-      "actual": ""
-    },
-    {
-      "date": "2026-12-23T08:30:00-05:00",
-      "title": "Personal Income m/m",
-      "previous": "0.7%",
-      "forecast": "0.3%",
-      "impact": "Low",
-      "actual": ""
-    },
-    {
-      "date": "2026-12-23T08:30:00-05:00",
-      "title": "Personal Spending m/m",
-      "previous": "0.3%",
-      "forecast": "0.3%",
-      "impact": "Low",
-      "actual": ""
-    },
-    {
-      "date": "2026-12-23T08:30:00-05:00",
+      "date": "2026-12-31T08:30:00-05:00",
       "title": "Unemployment Claims",
       "previous": "181K",
-      "forecast": "190K",
+      "forecast": "189K",
       "impact": "Low",
       "actual": ""
     },
     {
-      "date": "2026-12-23T10:00:00-05:00",
-      "title": "New Home Sales",
-      "previous": "701K",
-      "forecast": "655K",
-      "impact": "Low",
-      "actual": ""
-    },
-    {
-      "date": "2026-12-23T10:30:00-05:00",
-      "title": "Crude Oil Inventories",
-      "previous": "-2.1M",
-      "forecast": "-0.9M",
-      "impact": "Low",
-      "actual": ""
-    },
-    {
-      "date": "2026-12-23T12:00:00-05:00",
+      "date": "2026-12-31T10:30:00-05:00",
       "title": "Natural Gas Storage",
-      "previous": "-55B",
-      "forecast": "-100B",
+      "previous": "-101B",
+      "forecast": "",
       "impact": "Low",
       "actual": ""
     },
     {
-      "date": "2026-12-25T08:00:00-05:00",
+      "date": "2027-01-01T08:00:00-05:00",
       "title": "Bank Holiday",
       "previous": "",
       "forecast": "",
@@ -131,20 +91,20 @@
   ],
   "quotes": {
     "NQ": {
-      "last": 28272.5,
+      "last": 28246.5,
       "prev": 28142.5,
       "at": 1798136099
     },
     "ES": {
-      "last": 7494.25,
+      "last": 7490.25,
       "prev": 7441.5,
       "at": 1798136099
     },
     "GC": {
-      "last": 3646.7,
+      "last": 3651.5,
       "prev": 3618.60009765625,
       "at": 1798137897
     }
   },
-  "updated": "2026-12-27T01:53:54.962451+00:00"
+  "updated": "2026-12-27T15:38:43.557768+00:00"
 }
