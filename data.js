@@ -4,12 +4,12 @@ import {
   types,
   demo,
   validate,
-  combine,
+  combine as combineDesk,
   total,
   cash,
   loose,
   day,
-  count,
+  count as deskCount,
   fmt,
   save,
   prior,
@@ -44,7 +44,7 @@ export function center() {
   );
 }
 function inventory(d) {
-  return keys.map((k) => pair(types[k][0], d[k].length)).join('');
+  return keys.map((k) => pair(types[k][0], d[k].length)).join('') + pair('Mindset check-ins',labRows(d).length);
 }
 export function download() {
   const file = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
@@ -342,4 +342,24 @@ export async function disconnect() {
   localStorage.removeItem('nocturne_connection');
   owner = remote = rev = base = null;
   center();
+}
+
+// Check-ins live in settings so they never enter the financial ledger.
+function labRows(d) {
+  return Array.isArray(d.settings.mindset) ? d.settings.mindset : [];
+}
+function count(d) { return deskCount(d) + labRows(d).length; }
+function combine(local, incoming) {
+  const result = combineDesk(local, incoming);
+  const rows = new Map(labRows(local).map(row => [row.id, row]));
+  for (const row of labRows(incoming)) {
+    if (!rows.has(row.id)) {
+      rows.set(row.id, row);
+      result.added++;
+    }
+  }
+  if (rows.size) {
+    result.next.settings = {...(count(local) ? local.settings : incoming.settings), mindset:[...rows.values()].sort((a,b)=>b.at-a.at)};
+  }
+  return result;
 }

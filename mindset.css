@@ -1,0 +1,249 @@
+* {
+  box-sizing: border-box;
+}
+main {
+  background:
+    radial-gradient(ellipse at 78% 30%, #202724, transparent 55%), #101113;
+  min-height: 100dvh;
+  padding: 0 4vw 5vh;
+  font:
+    500 clamp(16px, 1.3vw, 21px) "IBM Plex Sans",
+    sans-serif;
+}
+header,
+nav,
+.top,
+section,
+.split {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  justify-content: space-between;
+}
+header {
+  border-bottom: 1px solid #393c39;
+  min-height: 90px;
+  flex-wrap: wrap;
+  padding: 14px 0;
+}
+b,
+h1,
+h2 {
+  font:
+    normal clamp(26px, 2.45vw, 46px) "DM Serif Display",
+    serif;
+}
+small,
+time,
+footer {
+  font:
+    normal clamp(12px, 1vw, 17px) "Space Mono",
+    monospace;
+  color: #e0bd86;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+time {
+  color: #f7eddb;
+}
+time small {
+  color: #88dfc4;
+}
+button,
+article {
+  font: inherit;
+  color: inherit;
+  padding: 1.1em;
+  border-radius: 15px;
+  background: #191b1df5;
+  border: 1px solid #393c39;
+  display: block;
+  text-align: left;
+  width: 100%;
+  transition: 0.22s;
+  margin-bottom: 12px;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button:hover,
+button:focus-visible,
+.on {
+  border-color: #88dfc4;
+  background: #1e332d;
+  color: #a2efd7;
+}
+header button,
+nav button {
+  margin: 0;
+  border-radius: 40px;
+  padding: 0.65em 1.1em;
+  width: auto;
+  font-size: 0.91em;
+}
+nav {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+header nav button {
+  border-color: transparent;
+  background: none;
+}
+.body {
+  max-width: 1480px;
+  margin: 4vh auto;
+  animation: appear 0.32s ease-out;
+}
+h1 {
+  font-size: clamp(36px, 4.2vw, 78px);
+  margin: 0.3em 0 0.65em;
+}
+.top svg {
+  width: clamp(95px, 11vw, 180px);
+  margin-right: 7%;
+}
+svg {
+  animation: turn 55s linear infinite;
+}
+section,
+.split {
+  align-items: flex-start;
+  gap: 3vw;
+  margin-top: 3vh;
+}
+aside {
+  width: 28%;
+  font-size: 0.95em;
+}
+aside small,
+.body > button small {
+  display: block;
+  margin-top: 0.45em;
+  color: #b7b9b8;
+}
+.tiles {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.tiles button {
+  margin: 0;
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  min-height: 70px;
+}
+footer {
+  display: block;
+  line-height: 1.7;
+  color: #acafae;
+  text-transform: none;
+  margin-top: 4vh;
+  letter-spacing: 0;
+}
+progress,
+meter {
+  display: block;
+  width: 100%;
+  accent-color: #88dfc4;
+  height: 10px;
+  margin: 18px 0 32px;
+}
+.split > * {
+  width: 49%;
+}
+.split {
+  align-items: center;
+}
+.art {
+  display: grid;
+  place-items: center;
+}
+.art > * {
+  grid-area: 1/1;
+}
+.art svg {
+  width: 85%;
+}
+strong {
+  font-size: 0.85em;
+  background: #151918;
+  padding: 8px;
+  border-radius: 10px;
+}
+p {
+  line-height: 1.55;
+  max-width: 65ch;
+}
+details {
+  margin: 2em 0;
+}
+summary {
+  margin-bottom: 1em;
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0.55;
+    transform: translateY(6px);
+  }
+}
+@media (max-width: 920px) {
+  header nav {
+    order: 4;
+    width: 100%;
+  }
+  nav,
+  header {
+    gap: 5px;
+  }
+  .tiles {
+    grid-template-columns: 1fr;
+  }
+  aside {
+    width: 36%;
+  }
+  .split,
+  section {
+    display: block;
+  }
+  .split > *,
+  aside {
+    width: 100%;
+  }
+  aside {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  aside button {
+    padding: 0.7em;
+  }
+  .art {
+    margin: auto;
+    width: 160px;
+  }
+  .top svg {
+    display: none;
+  }
+  header button,
+  nav button {
+    font-size: 14px;
+    padding: 0.6em;
+  }
+  b {
+    font-size: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

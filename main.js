@@ -8,7 +8,7 @@ import { snapshots } from './model.js?v=prop2';
 import { extras } from './intelligence.js?v=prop2';
 import './controls.js?v=prop2';
 import { risk } from './model.js?v=prop2';
-import { mount } from './folio.js?v=terminal1';
+import { mount } from './folio.js?v=lab1';
 import { demo, db, types, keys, day, fmt, count, save, undo } from './model.js?v=prop2';
 import { $, e, icon, btn, tool, modal, close, notify, fail } from './ui.js';
 
@@ -234,7 +234,7 @@ import {
   reviewSync,
   disconnect,
   reconnect,
-} from './data.js?v=prop2';
+} from './data.js?v=lab1';
 import { prior } from './model.js?v=prop2';
 function refresh() {
   const y = scrollY;

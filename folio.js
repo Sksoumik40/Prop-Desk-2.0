@@ -534,17 +534,6 @@ export function mount(page, label) {
       toggle.className='focusDesk'
       toggle.textContent=document.body.classList.contains('deepFocus')?'Exit focus':'Focus'
       deck.querySelector('header span').after(toggle)
-      const split = deck.querySelector('.cover .fsplit');
-      const flip = document.createElement('button');
-      flip.className = 'flipDesk';
-      flip.textContent = '⇄ Swap sides';
-      const reverse = localStorage.getItem('pd.flip') === 'yes';
-      split.classList.toggle('reverseDesk', reverse);
-      flip.onclick = () => {
-        localStorage.setItem('pd.flip', split.classList.toggle('reverseDesk') ? 'yes' : 'no');
-        measure();
-      };
-      deck.querySelector('header span').after(flip);
     }
     if (page === 'home') {
       const brief = document.createElement('button');
@@ -565,6 +554,10 @@ export function mount(page, label) {
         } finally { story.disabled = false; }
       };
       deck.querySelector('header').append(story);
+      const lab = document.createElement("button");
+      lab.className="openStory"; lab.textContent="Mindset Lab ↗";
+      lab.onclick=async()=>{try{(await import("./mindset.js")).openLab()}catch(error){console.error(error);lab.textContent="Retry Lab ↗"}};
+      story.after(lab);
     }
     measure();
     pos = index;
