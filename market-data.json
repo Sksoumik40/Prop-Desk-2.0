@@ -95,6 +95,14 @@
       "forecast": "",
       "impact": "Holiday",
       "actual": ""
+    },
+    {
+      "date": "2027-01-02T09:00:00-05:00",
+      "title": "President Trump Speaks",
+      "previous": "",
+      "forecast": "",
+      "impact": "Medium",
+      "actual": ""
     }
   ],
   "quotes": {
@@ -114,5 +122,5 @@
       "at": 1798614319
     }
   },
-  "updated": "2027-01-02T00:08:53.026516+00:00"
+  "updated": "2027-01-02T07:06:41.188763+00:00"
 }
